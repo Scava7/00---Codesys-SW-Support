@@ -1,4 +1,5 @@
 import tkinter as tk
+import os, sys
 from tkinter import ttk
 
 from Modules.load_DF_logo import carica_logo
@@ -17,8 +18,16 @@ from Modules.constants import *
 
 
 def main():
+
+    def resource_path(relative_path):
+        """Trova il path assoluto, anche se eseguito come .exe compilato"""
+        if getattr(sys, 'frozen', False):
+            return os.path.join(sys._MEIPASS, relative_path)
+        return os.path.join(os.path.abspath("."), relative_path)
+
     root = tk.Tk()
     root.title("CODESYS SW SUPPORT")
+    root.iconbitmap(resource_path("logo_codesys_support.ico"))
     root.geometry("500x800")
     root.configure(bg=COLORE_BG)
 
