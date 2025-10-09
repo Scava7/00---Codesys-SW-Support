@@ -14,6 +14,7 @@ from Modules.TXT_Generator.generate_txt import genera_txt
 from Modules.JMobile_Events.JMobile_Event_XML_generator import genera_allarmi_xml
 from Modules.Ash_Calc.table_monitor import TableMonitor
 from Modules.Parameters_Import.importer import import_parameters_file
+from Modules.load_mach_details import load_mach_details
 from Modules.constants import *
 
 
@@ -22,13 +23,13 @@ def main():
     def resource_path(relative_path):
         """Trova il path assoluto, anche se eseguito come .exe compilato"""
         if getattr(sys, 'frozen', False):
-            return os.path.join(sys._MEIPASS, relative_path)
+            return os.path.join(sys._MEIPASS, relative_path) # pyright: ignore[reportAttributeAccessIssue]
         return os.path.join(os.path.abspath("."), relative_path)
 
     root = tk.Tk()
     root.title("CODESYS SW SUPPORT")
     root.iconbitmap(resource_path("logo_codesys_support.ico"))
-    root.geometry("500x800")
+    root.geometry("500x870")
     root.configure(bg=COLORE_BG)
 
     # Logo
@@ -44,6 +45,60 @@ def main():
     db_path_var = tk.StringVar()
     monitor = TableMonitor(root, db_path_var, refresh_interval_ms=2000)
     crea_selettore_database(root, font_label, db_path_var, monitor=monitor)
+
+    # --- NEW: tre righe fisse con placeholder "-" ------------------------------
+    # Mappo i 3 campi che vuoi mostrare: -> (etichetta visibile, nome_colonna_DB)
+    MACH_FIELDS = [
+        ("Serial number",  "SERIAL"),
+        ("Machine model",  "MODEL"),
+        ("Customer name",  "CUSTOMER"),
+    ]
+
+    # Frame contenitore (senza scritte “no data”)
+    mach_inline_frame = tk.Frame(root, bg=COLORE_BG)
+    mach_inline_frame.pack(fill="x", padx=10, pady=(5, 10))
+
+    # Variabili testuali per i valori
+    serial_var  = tk.StringVar(value="-")
+    model_var   = tk.StringVar(value="-")
+    customer_var= tk.StringVar(value="-")
+
+    field_vars = {
+        "SERIAL":   serial_var,
+        "MODEL":    model_var,
+        "CUSTOMER": customer_var,
+    }
+
+    # Layout: 3 righe etichetta: valore
+    # Uso tk.Label così rispetto COLORE_BG; font_label è già nel tuo file
+    for r, (label_text, colname) in enumerate(MACH_FIELDS):
+        tk.Label(mach_inline_frame, text=f"{label_text}:", font=font_label,
+                 bg=COLORE_BG, fg="#333").grid(row=r, column=0, sticky="w", padx=(0,8), pady=2)
+        tk.Label(mach_inline_frame, textvariable=field_vars[colname], font=font_label,
+                 bg=COLORE_BG).grid(row=r, column=1, sticky="w", pady=2)
+
+    # Funzione di aggiornamento chiamata quando cambia il DB
+    def _refresh_mach_details_from_db():
+        path = db_path_var.get()
+        details = load_mach_details(path)
+
+        if not details or "_error" in details:
+            # DB non selezionato / tabella assente / errore -> rimetti i trattini
+            for var in field_vars.values():
+                var.set("-")
+            return
+
+        # Aggiorna i 3 campi richiesti; se manca un campo, resta "-"
+        for colname, var in field_vars.items():
+            val = details.get(colname)
+            var.set("-" if val is None or val == "" else str(val))
+
+    # Triggera subito e al cambio DB
+    def _on_db_change(*_):
+        _refresh_mach_details_from_db()
+
+    db_path_var.trace_add("write", _on_db_change)
+    _refresh_mach_details_from_db()
 
 
     # === SEZIONE: PULSANTI CON DATABASE =============================================================================================================================
