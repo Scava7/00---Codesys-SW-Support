@@ -56,7 +56,7 @@ def main():
 
     # Frame contenitore (senza scritte “no data”)
     mach_inline_frame = tk.Frame(root, bg=COLORE_BG)
-    mach_inline_frame.pack(fill="x", padx=10, pady=(5, 10))
+    mach_inline_frame.pack(fill="x", padx=40, pady=(5, 10))
 
     # Variabili testuali per i valori
     serial_var  = tk.StringVar(value="-")
