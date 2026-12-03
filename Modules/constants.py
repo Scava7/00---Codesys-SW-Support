@@ -1,14 +1,23 @@
 COLORE_BG = "#d2f5d2"
-COLORE_PULSANTE_PREMIBILE = "#cce7ff"
-COLORE_PULSANTE_OK = "lightgreen"
-COLORE_PULSANTE_ESCI_ATTIVO = "#ff9999"  # rosso tenue attivo
-COLORE_PULSANTE_ESCI_PREMUTO= "#d68a8a"  # rosso tenue premuto
-COLORE_PULSANTE_NON_PREMIBILE = "#cccccc"  # grigio chiaro non premibile
+COLORE_SUPERFICIE = "#ffffff"
+COLORE_BORDO = "#64816b"
+COLORE_TESTO = "#152b20"
+COLORE_SECONDARIO = "#355443"
+COLORE_TESTATA = "#cbb7ea"
+COLORE_TESTO_TESTATA = "#28153d"
+COLORE_BORDO_NAVIGAZIONE = "#76569b"
+COLORE_NAVIGAZIONE_CHIARO = "#ebdff7"
+COLORE_ACCENTO = "#14613a"
+COLORE_ACCENTO_PREMUTO = "#093c24"
+COLORE_ACCENTO_CHIARO = "#cdecd5"
+COLORE_PULSANTE_PREMIBILE = COLORE_SUPERFICIE
+COLORE_PULSANTE_OK = "#b5e5c4"
+COLORE_PULSANTE_NON_PREMIBILE = "#b1b1b1"
+COLORE_TESTO_NON_PREMIBILE = "#383838"
+COLORE_BORDO_NON_PREMIBILE = "#777777"
 
-font_titolo = ("Calibri", 20, "bold")
-font_label = ("Calibri", 12)
-font_bottone = ("Calibri", 13)
-
-colore_testo_titolo = "#333333"
-colore_testo_label = "#444444"
-colore_testo_bottone = "#1a1a1a"
+FONT = ("Segoe UI", 10)
+FONT_PICCOLO = ("Segoe UI", 9)
+FONT_PULSANTE = ("Segoe UI", 11, "bold")
+FONT_SEZIONE = ("Segoe UI", 13, "bold")
+FONT_TITOLO = ("Segoe UI", 21, "bold")

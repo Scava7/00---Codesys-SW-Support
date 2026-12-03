@@ -1,167 +1,154 @@
+import os
+import sys
 import tkinter as tk
-import os, sys
 from tkinter import ttk
 
-from Modules.load_DF_logo import carica_logo
-from Modules.select_DB import crea_selettore_database
-
-from Modules.buttons_home import crea_button_generico
+from Modules.Ash_Calc.table_monitor import TableMonitor
+from Modules.DB_Compare.report import confronta_database
 from Modules.DB_Excel.from_db_to_excel import esporta_sqlite_in_excel
 from Modules.DB_Excel.from_excel_to_db import importa_excel_in_sqlite
-from Modules.DB_Compare.report import confronta_database
 from Modules.HMI_Text.replace_HMI_texts import replace_text
 from Modules.IO_Struct.generate_IO_struct import converti_xml_in_yaml
-from Modules.TXT_Generator.generate_txt import genera_txt
 from Modules.JMobile_Events.JMobile_Event_XML_generator import genera_allarmi_xml
-from Modules.Ash_Calc.table_monitor import TableMonitor
-from Modules.Parameters_Import.importer import import_parameters_file
+from Modules.Parameters_Import.importer import ParameterImportView
+from Modules.TXT_Generator.generate_txt import genera_txt
+from Modules.buttons_home import crea_button_generico
+from Modules.constants import (
+    COLORE_ACCENTO_CHIARO, COLORE_BG, COLORE_BORDO, COLORE_SECONDARIO, COLORE_SUPERFICIE,
+    COLORE_TESTATA, COLORE_TESTO, COLORE_TESTO_TESTATA, FONT_PICCOLO, FONT_PULSANTE, FONT_SEZIONE, FONT_TITOLO,
+)
+from Modules.load_DF_logo import carica_logo
 from Modules.load_mach_details import load_mach_details
-from Modules.constants import *
+from Modules.select_DB import crea_selettore_database
+from Modules.ui_theme import configura_tema
+
+
+def crea_scheda_database(parent, db_path_var, monitor):
+    border = tk.Frame(parent, bg=COLORE_SUPERFICIE, highlightbackground=COLORE_BORDO, highlightthickness=1)
+    border.pack(fill="x", pady=(0, 17))
+    card = ttk.Frame(border, style="Surface.TFrame", padding=(15, 11))
+    card.pack(fill="x")
+    heading = ttk.Frame(card, style="Surface.TFrame")
+    heading.pack(fill="x")
+    ttk.Label(heading, text="Database macchina", font=FONT_SEZIONE, style="Surface.TLabel").pack(side="left")
+    status_text = tk.StringVar(parent)
+    status = tk.Label(heading, textvariable=status_text, font=FONT_PICCOLO, fg=COLORE_SECONDARIO,
+                      bg=COLORE_BG, padx=8, pady=3)
+    status.pack(side="right")
+
+    crea_selettore_database(card, db_path_var, monitor)
+    ttk.Separator(card, orient="horizontal").pack(fill="x")
+
+    machine = ttk.Frame(card, style="Surface.TFrame")
+    machine.pack(fill="x", pady=(10, 0))
+    field_vars = {}
+    for column, (key, title) in enumerate((("SERIAL", "Serial number"), ("MODEL", "Machine model"),
+                                         ("CUSTOMER", "Customer name"))):
+        machine.columnconfigure(column, weight=1, uniform="machine")
+        field = ttk.Frame(machine, style="Surface.TFrame")
+        field.grid(row=0, column=column, sticky="ew", padx=(10 if column else 0, 5))
+        value = tk.StringVar(parent)
+        field_vars[key] = value
+        ttk.Label(field, text=title, style="Surface.TLabel", foreground=COLORE_SECONDARIO,
+                  font=FONT_PICCOLO).pack(anchor="w")
+        ttk.Label(field, textvariable=value, style="Surface.TLabel", font=FONT_PULSANTE,
+                  width=1).pack(fill="x", pady=(2, 0))
+
+    def aggiorna_database(*_):
+        path = db_path_var.get()
+        details = load_mach_details(path)
+        status_text.set("Database selezionato" if path else "Nessun database selezionato")
+        status.configure(bg=COLORE_ACCENTO_CHIARO if path else COLORE_BG,
+                         fg=COLORE_TESTO if path else COLORE_SECONDARIO)
+        for key, value in field_vars.items():
+            value.set(details.get(key) or "—")
+
+    db_path_var.trace_add("write", aggiorna_database)
+    aggiorna_database()
+
+
+def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri):
+    home = ttk.Frame(root)
+    header = tk.Frame(home, bg=COLORE_TESTATA, padx=22, pady=13)
+    header.pack(fill="x")
+    tk.Label(header, text="CODESYS SW SUPPORT", font=FONT_TITOLO, fg=COLORE_TESTO_TESTATA, bg=COLORE_TESTATA).pack(side="left")
+    logo_card = tk.Frame(header, bg=COLORE_SUPERFICIE, padx=10, pady=5)
+    logo_card.pack(side="right")
+    carica_logo(larghezza=161, altezza=34, sfondo=COLORE_SUPERFICIE)(logo_card).pack()
+
+    footer = ttk.Frame(home, padding=(22, 0, 22, 11))
+    footer.pack(side="bottom", fill="x")
+    ttk.Separator(footer, orient="horizontal").pack(fill="x", pady=(0, 8))
+    ttk.Button(footer, text="Esci", style="Navigation.TButton", command=root.quit).pack(side="right")
+
+    body = ttk.Frame(home, padding=(22, 16, 22, 8))
+    body.pack(fill="both", expand=True)
+    crea_scheda_database(body, db_path_var, monitor)
+
+    tools = ttk.Frame(body)
+    tools.pack(fill="both", expand=True)
+    tools.columnconfigure((0, 1), weight=1, uniform="tools")
+    left = ttk.Frame(tools)
+    right = ttk.Frame(tools)
+    left.grid(row=0, column=0, sticky="new", padx=(0, 7))
+    right.grid(row=0, column=1, sticky="new", padx=(7, 0))
+    ttk.Label(left, text="PLC e HMI", style="Section.TLabel").pack(anchor="w", pady=(0, 7))
+    ttk.Label(right, text="Parametri e database", style="Section.TLabel").pack(anchor="w", pady=(0, 7))
+
+    def database_tool(parent, title, description, function, tables=()):
+        crea_button_generico(title, function, parent, description=description,
+                             db_path_var=db_path_var, richiede_db=True, tabelle_controllo=tables,
+                             monitor=monitor)
+
+    database_tool(left, "Generate TXT", "Genera i file Structured Text per PLC e HMI.", genera_txt,
+                  ("PAR_INT", "PAR_BOOL"))
+    database_tool(left, "Replace text in HMI project", "Aggiorna i testi nel CSV esportato da CODESYS.", replace_text,
+                  ("ALARMS", "WARNINGS", "PAR_INT", "PAR_BOOL"))
+    database_tool(left, "Generate JMobile Event XML", "Ricrea l’XML degli allarmi e degli avvisi.", genera_allarmi_xml,
+                  ("ALARMS", "WARNINGS"))
+    crea_button_generico("Generate IO Struct", converti_xml_in_yaml, left,
+                         description="Esporta la struttura IO da XML a YAML.")
+
+    database_tool(right, "Import actual parameters", "Confronta i parametri da ricetta o OPC UA.", apri_import_parametri)
+    database_tool(right, "Compare Databases", "Confronta dati e regole in un report HTML.", confronta_database)
+    database_tool(right, "From Database to Excel", "Esporta dati e schema SQLite in un file Excel.", esporta_sqlite_in_excel,
+                  ("ALARMS", "WARNINGS", "PAR_INT", "PAR_BOOL", "HMI_CMD_BOOL", "HMI_CMD_INT",
+                   "MACH_DETAILS", "MACH_STS_BOOL", "MACH_STS_DINT", "MACH_STS_INT"))
+    crea_button_generico("From Excel to Database", importa_excel_in_sqlite, right,
+                         description="Ricrea il database SQLite da un file Excel.")
+
+    return home
 
 
 def main():
-
     def resource_path(relative_path):
-        """Trova il path assoluto, anche se eseguito come .exe compilato"""
-        if getattr(sys, 'frozen', False):
-            return os.path.join(sys._MEIPASS, relative_path) # pyright: ignore[reportAttributeAccessIssue]
-        return os.path.join(os.path.abspath("."), relative_path)
+        if getattr(sys, "frozen", False):
+            return os.path.join(sys._MEIPASS, relative_path)  # pyright: ignore[reportAttributeAccessIssue]
+        return os.path.abspath(relative_path)
 
     root = tk.Tk()
     root.title("CODESYS SW SUPPORT")
     root.iconbitmap(resource_path("logo_codesys_support.ico"))
-    root.geometry("500x910")
+    root.geometry("900x680")
+    root.minsize(720, 630)
     root.configure(bg=COLORE_BG)
+    configura_tema(root)
 
-    # Logo
-    logo_label_fn = carica_logo()
-    logo_label = logo_label_fn(root)
-    logo_label.configure(bg=COLORE_BG) 
-    logo_label.pack(pady=(10, 10))
+    def apri_import_parametri(db_path):
+        def torna_al_menu():
+            page.destroy()
+            home.pack(fill="both", expand=True)
 
-    # Titolo
-    titolo = tk.Label(root, text="Tool Multiuso", font=font_titolo, bg=COLORE_BG, fg="#333")
-    titolo.pack(pady=(10, 30))
+        page = ParameterImportView(root, db_path, torna_al_menu)
+        home.pack_forget()
+        page.pack(fill="both", expand=True)
 
-    db_path_var = tk.StringVar()
+    db_path_var = tk.StringVar(root)
     monitor = TableMonitor(root, db_path_var, refresh_interval_ms=2000)
-    crea_selettore_database(root, font_label, db_path_var, monitor=monitor)
-
-    # --- NEW: tre righe fisse con placeholder "-" ------------------------------
-    # Mappo i 3 campi che vuoi mostrare: -> (etichetta visibile, nome_colonna_DB)
-    MACH_FIELDS = [
-        ("Serial number",  "SERIAL"),
-        ("Machine model",  "MODEL"),
-        ("Customer name",  "CUSTOMER"),
-    ]
-
-    # Frame contenitore (senza scritte “no data”)
-    mach_inline_frame = tk.Frame(root, bg=COLORE_BG)
-    mach_inline_frame.pack(fill="x", padx=40, pady=(5, 10))
-
-    # Variabili testuali per i valori
-    serial_var  = tk.StringVar(value="-")
-    model_var   = tk.StringVar(value="-")
-    customer_var= tk.StringVar(value="-")
-
-    field_vars = {
-        "SERIAL":   serial_var,
-        "MODEL":    model_var,
-        "CUSTOMER": customer_var,
-    }
-
-    # Layout: 3 righe etichetta: valore
-    # Uso tk.Label così rispetto COLORE_BG; font_label è già nel tuo file
-    for r, (label_text, colname) in enumerate(MACH_FIELDS):
-        tk.Label(mach_inline_frame, text=f"{label_text}:", font=font_label,
-                 bg=COLORE_BG, fg="#333").grid(row=r, column=0, sticky="w", padx=(0,8), pady=2)
-        tk.Label(mach_inline_frame, textvariable=field_vars[colname], font=font_label,
-                 bg=COLORE_BG).grid(row=r, column=1, sticky="w", pady=2)
-
-    # Funzione di aggiornamento chiamata quando cambia il DB
-    def _refresh_mach_details_from_db():
-        path = db_path_var.get()
-        details = load_mach_details(path)
-
-        if not details or "_error" in details:
-            # DB non selezionato / tabella assente / errore -> rimetti i trattini
-            for var in field_vars.values():
-                var.set("-")
-            return
-
-        # Aggiorna i 3 campi richiesti; se manca un campo, resta "-"
-        for colname, var in field_vars.items():
-            val = details.get(colname)
-            var.set("-" if val is None or val == "" else str(val))
-
-    # Triggera subito e al cambio DB
-    def _on_db_change(*_):
-        _refresh_mach_details_from_db()
-
-    db_path_var.trace_add("write", _on_db_change)
-    _refresh_mach_details_from_db()
-
-
-    # === SEZIONE: PULSANTI CON DATABASE =============================================================================================================================
-    db_section_frame = tk.Frame(root, bg=COLORE_BG)
-    db_section_frame.pack(pady=(10, 10))
-
-    tooltip_text = "Questa funzione permette di generare due file TXT con i dati del database selezionato. Un file dovrà essere copiato nel progetto PLC, l'altro nel progetto HMI."
-    crea_button_generico("Generate TXT", genera_txt, db_section_frame, font_bottone,
-                         tooltip=tooltip_text, db_path_var=db_path_var, richiede_db=True,
-                         tabelle_controllo=["PAR_INT", "PAR_BOOL"], monitor=monitor)
-
-    tooltip_text = "Questa funzione permette di leggere un file Parameters.txtrecipe esportato dall'HMI e confrontare i dati attuali con quelli del database. Successivamente l'utente può scegliere se aggiornare il database con i nuovi valori."
-    crea_button_generico("Import actual parameters", import_parameters_file, db_section_frame, font_bottone,
-                         tooltip=tooltip_text, db_path_var=db_path_var, richiede_db=True,
-                         tabelle_controllo=[], monitor=None)
-
-    tooltip_text = "Questa funzione permette di sostituire i testi in un progetto HMI. È necessario esportare il .csv da CODESYS prima di utilizzarla."
-    crea_button_generico("Replace text in HMI project", replace_text, db_section_frame, font_bottone,
-                         tooltip=tooltip_text, db_path_var=db_path_var, richiede_db=True,
-                         tabelle_controllo=["ALARMS", "WARNINGS", "PAR_INT", "PAR_BOOL"], monitor=monitor)
-    
-    tooltip_text = "Genera un file XML con gli eventi del pannello Codesys, commestibile da JMobile."
-    crea_button_generico("Generate JMobile Event XML", genera_allarmi_xml, db_section_frame, font_bottone,
-                         tooltip=tooltip_text, db_path_var=db_path_var, richiede_db=True,
-                         tabelle_controllo=["ALARMS", "WARNINGS"], monitor=monitor)
-    
-    tooltip_text = "Questa funzione permette di esportare i dati del database in un file Excel."
-    crea_button_generico("From Database to Excel", esporta_sqlite_in_excel, db_section_frame, font_bottone,
-                         tooltip=tooltip_text, db_path_var=db_path_var, richiede_db=True,
-                         tabelle_controllo=["ALARMS", "WARNINGS", "PAR_INT", "PAR_BOOL", "HMI_CMD_BOOL", "HMI_CMD_INT", "MACH_DETAILS","MACH_STS_BOOL","MACH_STS_DINT","MACH_STS_INT"], monitor=monitor)
-
-    tooltip_text = "Confronta il database selezionato con un secondo database e salva le differenze in un report HTML."
-    crea_button_generico("Compare Databases", confronta_database, db_section_frame, font_bottone,
-                         tooltip=tooltip_text, db_path_var=db_path_var, richiede_db=True)
-
-    # Separatore
-    ttk.Separator(root, orient='horizontal').pack(fill='x', pady=10)
-
-    # === SEZIONE: PULSANTI SENZA DATABASE ===========================================================================================================================
-    no_db_section_frame = tk.Frame(root, bg=COLORE_BG)
-    no_db_section_frame.pack(pady=(10, 10))
-
-    tooltip_text = "Questa funzione permette di importare i dati da un file Excel in un database SQLite."
-    crea_button_generico("From Excel to Database", importa_excel_in_sqlite, no_db_section_frame, font_bottone,
-                         tooltip=tooltip_text)
-
-    tooltip_text = "Questa funzione permette di trasformare il file XML generato da CODESYS in una struttura ad albero per una migliore visualizzazione."
-    crea_button_generico("Generate IO Struct", converti_xml_in_yaml, no_db_section_frame, font_bottone,
-                         tooltip=tooltip_text)
-
-    # Separatore
-    ttk.Separator(root, orient='horizontal').pack(fill='x', pady=10)
-
-    # === SEZIONE: USCITA ============================================================================================================================================
-    exit_frame = tk.Frame(root, bg=COLORE_BG)
-    exit_frame.pack(pady=(10, 10))
-
-    tk.Button(exit_frame, text="Esci", font=font_bottone, width=30,
-              bg=COLORE_PULSANTE_ESCI_ATTIVO, activebackground=COLORE_PULSANTE_ESCI_PREMUTO,
-              command=root.quit).pack()
-
+    home = crea_menu_principale(root, db_path_var, monitor, apri_import_parametri)
+    home.pack(fill="both", expand=True)
     root.mainloop()
+
 
 if __name__ == "__main__":
     main()
