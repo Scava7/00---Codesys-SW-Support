@@ -52,7 +52,7 @@ def importa_excel_in_sqlite():
         messagebox.showerror("Errore", "Il file Excel è aperto o bloccato. Chiudilo prima di continuare.")
         return
 
-    db_path = scegli_salvataggio("Salva il database SQLite", ("Database SQLite", ".sqlite"))
+    db_path = scegli_salvataggio("Salva il database SQLite", ("Database SQLite", ".db"))
     if not db_path:
         return
 
