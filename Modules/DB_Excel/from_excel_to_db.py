@@ -1,22 +1,47 @@
-import os
 import sqlite3
-import pandas as pd
+from contextlib import closing
+from pathlib import Path
 from tkinter import filedialog, messagebox
 
+import pandas as pd
+from openpyxl import load_workbook
+
+from Modules.DB_Excel.sqlite_workbook import (
+    SCHEMA_SHEET, import_workbook, read_only_database, temporary_destination,
+)
+
+
 def scegli_file(titolo, tipi_file):
-    file_path = filedialog.askopenfilename(title=titolo, filetypes=tipi_file)
-    return file_path
+    return filedialog.askopenfilename(title=titolo, filetypes=tipi_file)
+
 
 def scegli_salvataggio(titolo, tipo_file):
-    file_path = filedialog.asksaveasfilename(title=titolo, defaultextension=tipo_file[1], filetypes=[tipo_file])
-    return file_path
+    return filedialog.asksaveasfilename(title=titolo, defaultextension=tipo_file[1], filetypes=[tipo_file])
+
 
 def is_file_locked(filepath):
     try:
-        with open(filepath, 'rb+'):
+        with open(filepath, "rb+"):
             return False
-    except IOError:
+    except OSError:
         return True
+
+
+def importa_excel_precedente(xlsx_path, db_path):
+    with temporary_destination(db_path) as temporary, closing(sqlite3.connect(temporary)) as db:
+        if Path(db_path).exists():
+            with closing(read_only_database(db_path)) as existing:
+                existing.backup(db)
+        with pd.ExcelFile(xlsx_path) as excel:
+            for sheet_name in excel.sheet_names:
+                frame = excel.parse(sheet_name)
+                frame = frame.apply(lambda column: column.str.strip() if column.dtype == "object" else column)
+                if sheet_name == "PAR_BOOL" and "factory_value" in frame.columns:
+                    frame["factory_value"] = frame["factory_value"].apply(
+                        lambda value: "TRUE" if str(value).strip().upper() == "TRUE" else "FALSE"
+                    )
+                frame.to_sql(sheet_name, db, index=False, if_exists="replace")
+
 
 def importa_excel_in_sqlite():
     xlsx_path = scegli_file("Scegli il file Excel", [("Excel Workbook", "*.xlsx")])
@@ -31,18 +56,18 @@ def importa_excel_in_sqlite():
     if not db_path:
         return
 
-    xls = pd.ExcelFile(xlsx_path)
-    conn = sqlite3.connect(db_path)
+    try:
+        with closing(load_workbook(xlsx_path, read_only=True)) as workbook:
+            has_schema = SCHEMA_SHEET in workbook.sheetnames
+            if has_schema:
+                import_workbook(workbook, db_path)
+        if not has_schema:
+            importa_excel_precedente(xlsx_path, db_path)
+    except Exception as error:
+        messagebox.showerror("Errore importazione", str(error))
+        return
 
-    for sheet_name in xls.sheet_names:
-        df = xls.parse(sheet_name)
-        df = df.apply(lambda col: col.str.strip() if col.dtype == "object" else col)
-
-        if sheet_name == "PAR_BOOL" and "factory_value" in df.columns:
-            df["factory_value"] = df["factory_value"].apply(lambda x: "TRUE" if str(x).strip().upper() == "TRUE" else "FALSE")
-
-        df.to_sql(sheet_name, conn, index=False, if_exists="replace")
-
-    conn.close()
-    messagebox.showinfo("Completato", f"Importazione completata in:\n{db_path}")
-
+    message = f"Importazione completata in:\n{db_path}"
+    if not has_schema:
+        message += "\n\nFormato Excel precedente. Il file contiene solo i dati delle tabelle."
+    messagebox.showinfo("Completato", message)
