@@ -8,6 +8,7 @@ from Modules.select_DB import crea_selettore_database
 from Modules.buttons_home import crea_button_generico
 from Modules.DB_Excel.from_db_to_excel import esporta_sqlite_in_excel
 from Modules.DB_Excel.from_excel_to_db import importa_excel_in_sqlite
+from Modules.DB_Compare.report import confronta_database
 from Modules.HMI_Text.replace_HMI_texts import replace_text
 from Modules.IO_Struct.generate_IO_struct import converti_xml_in_yaml
 from Modules.TXT_Generator.generate_txt import genera_txt
@@ -29,7 +30,7 @@ def main():
     root = tk.Tk()
     root.title("CODESYS SW SUPPORT")
     root.iconbitmap(resource_path("logo_codesys_support.ico"))
-    root.geometry("500x870")
+    root.geometry("500x910")
     root.configure(bg=COLORE_BG)
 
     # Logo
@@ -129,6 +130,10 @@ def main():
     crea_button_generico("From Database to Excel", esporta_sqlite_in_excel, db_section_frame, font_bottone,
                          tooltip=tooltip_text, db_path_var=db_path_var, richiede_db=True,
                          tabelle_controllo=["ALARMS", "WARNINGS", "PAR_INT", "PAR_BOOL", "HMI_CMD_BOOL", "HMI_CMD_INT", "MACH_DETAILS","MACH_STS_BOOL","MACH_STS_DINT","MACH_STS_INT"], monitor=monitor)
+
+    tooltip_text = "Confronta il database selezionato con un secondo database e salva le differenze in un report HTML."
+    crea_button_generico("Compare Databases", confronta_database, db_section_frame, font_bottone,
+                         tooltip=tooltip_text, db_path_var=db_path_var, richiede_db=True)
 
     # Separatore
     ttk.Separator(root, orient='horizontal').pack(fill='x', pady=10)
