@@ -26,8 +26,17 @@ def identifier(name):
     return '"' + name.replace('"', '""') + '"'
 
 
+def open_existing_database(path, *, read_only):
+    uri = Path(path).resolve().as_uri()
+    if uri.startswith("file://") and not uri.startswith("file:///"):
+        # Keep the UNC host in the path so SQLite sees an empty URI authority.
+        uri = "file:////" + uri.removeprefix("file://")
+    mode = "ro" if read_only else "rw"
+    return sqlite3.connect(f"{uri}?mode={mode}", uri=True)
+
+
 def read_only_database(path):
-    return sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
+    return open_existing_database(path, read_only=True)
 
 
 @contextmanager

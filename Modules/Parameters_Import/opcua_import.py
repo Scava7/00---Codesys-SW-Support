@@ -1,13 +1,11 @@
 import asyncio
 import re
-import sqlite3
 import subprocess
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
-from pathlib import Path
 
-from Modules.DB_Excel.sqlite_workbook import read_only_database
+from Modules.DB_Excel.sqlite_workbook import open_existing_database, read_only_database
 
 from .db_access import ParameterDifference
 
@@ -167,8 +165,7 @@ def compare_opcua_parameters(db_path):
 
 
 def apply_opcua_changes(db_path, changes, originals):
-    db_uri = Path(db_path).resolve().as_uri() + "?mode=rw"
-    with closing(sqlite3.connect(db_uri, uri=True)) as db, db:
+    with closing(open_existing_database(db_path, read_only=False)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         for table, index, value in changes:
             expected = originals[table, index]
