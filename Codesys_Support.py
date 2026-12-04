@@ -12,10 +12,10 @@ from Modules.IO_Struct.generate_IO_struct import converti_xml_in_yaml
 from Modules.JMobile_Events.JMobile_Event_XML_generator import genera_allarmi_xml
 from Modules.Parameters_Import.importer import ParameterImportView
 from Modules.TXT_Generator.generate_txt import genera_txt
+from Modules.appearance import apri_aspetto, load_colors, settings_path
 from Modules.buttons_home import crea_button_generico
 from Modules.constants import (
-    COLORE_ACCENTO_CHIARO, COLORE_BG, COLORE_BORDO, COLORE_SECONDARIO, COLORE_SUPERFICIE,
-    COLORE_TESTATA, COLORE_TESTO, COLORE_TESTO_TESTATA, FONT_PICCOLO, FONT_PULSANTE, FONT_SEZIONE, FONT_TITOLO,
+    COLORE_SECONDARIO, COLORE_SUPERFICIE, FONT_PICCOLO, FONT_PULSANTE, FONT_SEZIONE,
 )
 from Modules.load_DF_logo import carica_logo
 from Modules.load_mach_details import load_mach_details
@@ -24,7 +24,7 @@ from Modules.ui_theme import configura_tema
 
 
 def crea_scheda_database(parent, db_path_var, monitor):
-    border = tk.Frame(parent, bg=COLORE_SUPERFICIE, highlightbackground=COLORE_BORDO, highlightthickness=1)
+    border = ttk.Frame(parent, style="DatabaseBorder.TFrame", padding=1)
     border.pack(fill="x", pady=(0, 17))
     card = ttk.Frame(border, style="Surface.TFrame", padding=(15, 11))
     card.pack(fill="x")
@@ -32,8 +32,7 @@ def crea_scheda_database(parent, db_path_var, monitor):
     heading.pack(fill="x")
     ttk.Label(heading, text="Database macchina", font=FONT_SEZIONE, style="Surface.TLabel").pack(side="left")
     status_text = tk.StringVar(parent)
-    status = tk.Label(heading, textvariable=status_text, font=FONT_PICCOLO, fg=COLORE_SECONDARIO,
-                      bg=COLORE_BG, padx=8, pady=3)
+    status = ttk.Label(heading, textvariable=status_text, style="DatabaseStatus.TLabel")
     status.pack(side="right")
 
     crea_selettore_database(card, db_path_var, monitor)
@@ -58,8 +57,7 @@ def crea_scheda_database(parent, db_path_var, monitor):
         path = db_path_var.get()
         details = load_mach_details(path)
         status_text.set("Database selezionato" if path else "Nessun database selezionato")
-        status.configure(bg=COLORE_ACCENTO_CHIARO if path else COLORE_BG,
-                         fg=COLORE_TESTO if path else COLORE_SECONDARIO)
+        status.configure(style="DatabaseSelected.TLabel" if path else "DatabaseStatus.TLabel")
         for key, value in field_vars.items():
             value.set(details.get(key) or "—")
 
@@ -67,11 +65,11 @@ def crea_scheda_database(parent, db_path_var, monitor):
     aggiorna_database()
 
 
-def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri):
+def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, cambia_aspetto):
     home = ttk.Frame(root)
-    header = tk.Frame(home, bg=COLORE_TESTATA, padx=22, pady=13)
+    header = ttk.Frame(home, style="Header.TFrame", padding=(22, 13))
     header.pack(fill="x")
-    tk.Label(header, text="CODESYS SW SUPPORT", font=FONT_TITOLO, fg=COLORE_TESTO_TESTATA, bg=COLORE_TESTATA).pack(side="left")
+    ttk.Label(header, text="CODESYS SW SUPPORT", style="Header.TLabel").pack(side="left")
     logo_card = tk.Frame(header, bg=COLORE_SUPERFICIE, padx=10, pady=5)
     logo_card.pack(side="right")
     carica_logo(larghezza=161, altezza=34, sfondo=COLORE_SUPERFICIE)(logo_card).pack()
@@ -79,6 +77,7 @@ def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri):
     footer = ttk.Frame(home, padding=(22, 0, 22, 11))
     footer.pack(side="bottom", fill="x")
     ttk.Separator(footer, orient="horizontal").pack(fill="x", pady=(0, 8))
+    ttk.Button(footer, text="Aspetto…", style="Appearance.TButton", command=cambia_aspetto).pack(side="left")
     ttk.Button(footer, text="Esci", style="Navigation.TButton", command=root.quit).pack(side="right")
 
     body = ttk.Frame(home, padding=(22, 16, 22, 8))
@@ -131,8 +130,17 @@ def main():
     root.iconbitmap(resource_path("logo_codesys_support.ico"))
     root.geometry("900x680")
     root.minsize(720, 630)
-    root.configure(bg=COLORE_BG)
-    configura_tema(root)
+    preferences = settings_path()
+    colors = load_colors(preferences)
+    configura_tema(root, *colors)
+
+    def cambia_aspetto():
+        def applica_colori(selected):
+            nonlocal colors
+            colors = selected
+            configura_tema(root, *colors)
+
+        apri_aspetto(root, colors, preferences, applica_colori)
 
     def apri_import_parametri(db_path):
         def torna_al_menu():
@@ -145,7 +153,7 @@ def main():
 
     db_path_var = tk.StringVar(root)
     monitor = TableMonitor(root, db_path_var, refresh_interval_ms=2000)
-    home = crea_menu_principale(root, db_path_var, monitor, apri_import_parametri)
+    home = crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, cambia_aspetto)
     home.pack(fill="both", expand=True)
     root.mainloop()
 

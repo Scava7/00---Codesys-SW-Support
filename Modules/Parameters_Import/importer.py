@@ -53,7 +53,7 @@ class ParameterImportView(ttk.Frame):
 
     def _show_notice(self, text="", *, error=False):
         if text:
-            self.notice.configure(text=text, foreground="#a12922" if error else "#17613e")
+            self.notice.configure(text=text, style="Error.TLabel" if error else "Success.TLabel")
             self.notice.pack(fill="x", pady=(0, 8), before=self.content)
         else:
             self.notice.pack_forget()

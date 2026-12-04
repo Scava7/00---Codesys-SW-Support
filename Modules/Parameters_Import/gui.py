@@ -46,7 +46,7 @@ def open_parameter_results(parent, differences, apply_selection, *, database_nam
     window.withdraw()
     window.transient(parent)
     window.title("Confronto parametri")
-    window.configure(bg=COLORE_BG)
+    window.configure(bg=ttk.Style(window).lookup("TFrame", "background", default=COLORE_BG))
 
     frame = ttk.Frame(window, padding=(18, 14))
     frame.pack(fill="both", expand=True)
@@ -54,7 +54,7 @@ def open_parameter_results(parent, differences, apply_selection, *, database_nam
     if database_name:
         ttk.Label(frame, text=database_name, style="Muted.TLabel").pack(anchor="w", pady=(2, 0))
     ttk.Separator(frame).pack(fill="x", pady=(10, 10))
-    error_label = ttk.Label(frame, foreground="#a12922", wraplength=800)
+    error_label = ttk.Label(frame, style="Error.TLabel", wraplength=800)
 
     def apply(changes):
         try:
@@ -142,7 +142,8 @@ class ParameterResults(ttk.Frame):
         for column, title, width, align in columns:
             tree.heading(column, text=title, anchor=align)
             tree.column(column, width=width, minwidth=40, stretch=False, anchor=align)
-        tree.tag_configure("alternate", background="#edf6ef")
+        style = ttk.Style(self)
+        tree.tag_configure("alternate", background=style.lookup("Treeview", "stripebackground", default="#edf6ef"))
 
         self.checkbox_icons = {checked: checkbox_icon(self, checked) for checked in (False, True)}
 

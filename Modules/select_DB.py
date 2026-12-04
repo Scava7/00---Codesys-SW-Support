@@ -17,7 +17,7 @@ def crea_selettore_database(parent, db_path_var, monitor=None):
             entry.icursor("end")
             entry.xview_moveto(1)
 
-    ttk.Button(row, text="Sfoglia…", style="Surface.Primary.TButton", command=sfoglia_db).pack(side="right")
+    ttk.Button(row, text="Sfoglia…", style="Primary.TButton", command=sfoglia_db).pack(side="right")
 
     if monitor:
         def resetta_monitor(*args):
