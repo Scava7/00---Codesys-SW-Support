@@ -1,10 +1,11 @@
 
 # Modules/table_monitor.py
-import sqlite3
 import hashlib
 import json
+from contextlib import closing
 from pathlib import Path
-from Modules.constants import COLORE_PULSANTE_OK, COLORE_PULSANTE_PREMIBILE, COLORE_PULSANTE_NON_PREMIBILE
+from Modules.UI.constants import COLORE_PULSANTE_OK, COLORE_PULSANTE_PREMIBILE, COLORE_PULSANTE_NON_PREMIBILE
+from Modules.DB_Excel.sqlite_workbook import identifier, read_only_database
 
 class TableMonitor:
     def __init__(self, root, db_path_var, refresh_interval_ms=2000):
@@ -34,24 +35,20 @@ class TableMonitor:
             return
 
         try:
-            conn = sqlite3.connect(db_path)
-            cur = conn.cursor()
-            cur.execute("SELECT name FROM sqlite_master WHERE type='table'")
-            tutte_le_tabelle = [r[0] for r in cur.fetchall()]
-
-            for tabella in tutte_le_tabelle:
-                cur.execute(f"SELECT * FROM {tabella}")
-                dati = cur.fetchall()
-                hash_val = hashlib.sha256(repr(dati).encode("utf-8")).hexdigest()
-                self.tabelle_attuali[tabella] = hash_val
-
-            conn.close()
+            hashes = {}
+            with closing(read_only_database(db_path)) as conn:
+                tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+                for tabella, in tables:
+                    dati = conn.execute(f"SELECT * FROM {identifier(tabella)}").fetchall()
+                    hashes[tabella] = hashlib.sha256(repr(dati).encode("utf-8")).hexdigest()
+            self.tabelle_attuali = hashes
 
             # Attiva i pulsanti ora che c'è un DB valido
             for bottone, _ in self.registrazioni:
                 bottone.config(state="normal")
 
         except Exception as e:
+            self.tabelle_attuali = {}
             print(f"[Monitor] Errore nel calcolo hash: {e}")
 
 

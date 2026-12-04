@@ -1,6 +1,9 @@
-# Modules/load_mach_details.py
+# Modules/DB_Selection/load_mach_details.py
 
 import sqlite3, os
+from contextlib import closing
+
+from Modules.DB_Excel.sqlite_workbook import read_only_database
 
 def load_mach_details(db_path: str) -> dict:
     """
@@ -13,7 +16,7 @@ def load_mach_details(db_path: str) -> dict:
         return {}
 
     try:
-        with sqlite3.connect(db_path) as con:
+        with closing(read_only_database(db_path)) as con:
             con.row_factory = sqlite3.Row
             cur = con.cursor()
 

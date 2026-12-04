@@ -1,0 +1,147 @@
+# Profilo di controllo per lo schema DB 26.03.00.
+# Modificare le colonne e i vincoli nella sezione della tabella interessata.
+# La lista "unique" richiama le condizioni degli indici definite in [unique_indexes].
+# Con l'eseguibile, un file con lo stesso nome accanto all'EXE sostituisce il profilo incorporato.
+
+format_version = 1
+profile = "26.03.00"
+
+[global_variables]
+# Valori ammessi più volte. Le celle vuote e NULL vengono ignorate.
+spare_names = ["di_spare", "i_spare", "r_spare", "s_spare", "x_spare"]
+
+[unique_indexes]
+global_variable = "global_variable IS NOT NULL AND TRIM(global_variable) <> ''{spare_filter}"
+tag_ID = '"tag_ID" IS NOT NULL'
+exchange_variable = "exchange_variable IS NOT NULL AND TRIM(exchange_variable) <> ''"
+
+[tables.ALARMS]
+unique = ["global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER PRIMARY KEY,
+    "global_variable" TEXT,
+    "tag_ID" TEXT,
+    "ita" TEXT,
+    "eng" TEXT
+'''
+
+[tables.HMI_CMD_BOOL]
+unique = ["exchange_variable", "global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER PRIMARY KEY,
+    "group" TEXT,
+    "exchange_variable" TEXT,
+    "description" TEXT,
+    "global_variable" TEXT,
+    "tag_ID" TEXT
+'''
+
+[tables.HMI_CMD_INT]
+unique = ["exchange_variable", "global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER PRIMARY KEY,
+    "group" TEXT,
+    "exchange_variable" TEXT,
+    "description" TEXT,
+    "global_variable" TEXT,
+    "tag_ID" TEXT
+'''
+
+[tables.MACH_DETAILS]
+unique = ["global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER PRIMARY KEY,
+    "factory_value" TEXT,
+    "description" TEXT,
+    "global_variable" TEXT,
+    "tag_ID" TEXT
+'''
+
+[tables.MACH_STS_BOOL]
+unique = ["exchange_variable", "global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER PRIMARY KEY,
+    "group" TEXT,
+    "exchange_variable" TEXT,
+    "description" TEXT,
+    "global_variable" TEXT,
+    "tag_ID" TEXT,
+    "send_to_cloud" INTEGER NOT NULL DEFAULT 0 CHECK (send_to_cloud IN (0, 1)),
+    "anti_spam_filter_s" INTEGER CHECK (anti_spam_filter_s IS NULL OR anti_spam_filter_s >= 0)
+'''
+
+[tables.MACH_STS_DINT]
+unique = ["exchange_variable", "global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER PRIMARY KEY,
+    "group" TEXT,
+    "exchange_variable" TEXT,
+    "description" TEXT,
+    "global_variable" TEXT,
+    "tag_ID" TEXT,
+    "send_to_cloud" INTEGER NOT NULL DEFAULT 0 CHECK (send_to_cloud IN (0, 1)),
+    "thresh_type" TEXT DEFAULT 'PER' CHECK (thresh_type IS NULL OR thresh_type IN ('ABS', 'PER')),
+    "thresh_value" REAL CHECK (thresh_value IS NULL OR thresh_value >= 0),
+    "full_scale_value" TEXT,
+    "anti_spam_filter_s" INTEGER CHECK (anti_spam_filter_s IS NULL OR anti_spam_filter_s >= 0)
+'''
+
+[tables.MACH_STS_INT]
+unique = ["exchange_variable", "global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER PRIMARY KEY,
+    "group" TEXT,
+    "exchange_variable" TEXT,
+    "measurment_unit" TEXT,
+    "description" TEXT,
+    "global_variable" TEXT,
+    "tag_ID" TEXT,
+    "send_to_cloud" INTEGER NOT NULL DEFAULT 0 CHECK (send_to_cloud IN (0, 1)),
+    "thresh_type" TEXT DEFAULT 'PER' CHECK (thresh_type IS NULL OR thresh_type IN ('ABS', 'PER')),
+    "thresh_value" REAL CHECK (thresh_value IS NULL OR thresh_value >= 0),
+    "full_scale_value" TEXT,
+    "anti_spam_filter_s" INTEGER CHECK (anti_spam_filter_s IS NULL OR anti_spam_filter_s >= 0)
+'''
+
+[tables.PAR_BOOL]
+unique = ["exchange_variable", "global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER PRIMARY KEY,
+    "group" TEXT,
+    "exchange_variable" TEXT,
+    "factory_value" TEXT,
+    "description" TEXT,
+    "global_variable" TEXT,
+    "tag_ID" TEXT,
+    "send_to_cloud" INTEGER NOT NULL DEFAULT 0 CHECK (send_to_cloud IN (0, 1)),
+    "anti_spam_filter_s" INTEGER CHECK (anti_spam_filter_s IS NULL OR anti_spam_filter_s >= 0)
+'''
+
+[tables.PAR_INT]
+unique = ["exchange_variable", "global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER,
+    "group" TEXT,
+    "exchange_variable" TEXT,
+    "factory_value" INTEGER,
+    "measurment_unit" TEXT,
+    "description" TEXT,
+    "global_variable" TEXT,
+    "tag_ID" TEXT,
+    "send_to_cloud" INTEGER NOT NULL DEFAULT 0 CHECK ("send_to_cloud" IN (0, 1)),
+    "thresh_type" TEXT DEFAULT 'PER' CHECK ("thresh_type" IS NULL OR "thresh_type" IN ('ABS', 'PER')),
+    "thresh_value" REAL CHECK ("thresh_value" IS NULL OR "thresh_value" >= 0),
+    "full_scale_value" TEXT,
+    "anti_spam_filter_s" INTEGER CHECK ("anti_spam_filter_s" IS NULL OR "anti_spam_filter_s" >= 0),
+    PRIMARY KEY ("n")
+'''
+
+[tables.WARNINGS]
+unique = ["global_variable", "tag_ID"]
+columns = '''
+    "n" INTEGER PRIMARY KEY,
+    "global_variable" TEXT,
+    "tag_ID" TEXT,
+    "ita" TEXT,
+    "eng" TEXT
+'''

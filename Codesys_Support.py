@@ -7,20 +7,21 @@ from Modules.Ash_Calc.table_monitor import TableMonitor
 from Modules.DB_Compare.report import confronta_database
 from Modules.DB_Excel.from_db_to_excel import esporta_sqlite_in_excel
 from Modules.DB_Excel.from_excel_to_db import importa_excel_in_sqlite
+from Modules.DB_Selection.database_validation_gui import DatabaseValidationStatus
+from Modules.DB_Selection.load_mach_details import load_mach_details
+from Modules.DB_Selection.select_DB import crea_selettore_database
 from Modules.HMI_Text.replace_HMI_texts import replace_text
 from Modules.IO_Struct.generate_IO_struct import converti_xml_in_yaml
 from Modules.JMobile_Events.JMobile_Event_XML_generator import genera_allarmi_xml
 from Modules.Parameters_Import.importer import ParameterImportView
 from Modules.TXT_Generator.generate_txt import genera_txt
-from Modules.appearance import apri_aspetto, load_colors, settings_path
-from Modules.buttons_home import crea_button_generico
-from Modules.constants import (
+from Modules.UI.appearance import apri_aspetto, load_colors, settings_path
+from Modules.UI.buttons_home import crea_button_generico
+from Modules.UI.constants import (
     COLORE_SECONDARIO, COLORE_SUPERFICIE, FONT_PICCOLO, FONT_PULSANTE, FONT_SEZIONE,
 )
-from Modules.load_DF_logo import carica_logo
-from Modules.load_mach_details import load_mach_details
-from Modules.select_DB import crea_selettore_database
-from Modules.ui_theme import configura_tema
+from Modules.UI.load_DF_logo import carica_logo
+from Modules.UI.ui_theme import configura_tema
 
 
 def crea_scheda_database(parent, db_path_var, monitor):
@@ -31,9 +32,7 @@ def crea_scheda_database(parent, db_path_var, monitor):
     heading = ttk.Frame(card, style="Surface.TFrame")
     heading.pack(fill="x")
     ttk.Label(heading, text="Database macchina", font=FONT_SEZIONE, style="Surface.TLabel").pack(side="left")
-    status_text = tk.StringVar(parent)
-    status = ttk.Label(heading, textvariable=status_text, style="DatabaseStatus.TLabel")
-    status.pack(side="right")
+    DatabaseValidationStatus(heading, db_path_var).pack(side="right")
 
     crea_selettore_database(card, db_path_var, monitor)
     ttk.Separator(card, orient="horizontal").pack(fill="x")
@@ -56,8 +55,6 @@ def crea_scheda_database(parent, db_path_var, monitor):
     def aggiorna_database(*_):
         path = db_path_var.get()
         details = load_mach_details(path)
-        status_text.set("Database selezionato" if path else "Nessun database selezionato")
-        status.configure(style="DatabaseSelected.TLabel" if path else "DatabaseStatus.TLabel")
         for key, value in field_vars.items():
             value.set(details.get(key) or "—")
 

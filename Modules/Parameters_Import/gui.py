@@ -4,7 +4,7 @@ from tkinter import scrolledtext, ttk
 
 from PIL import Image, ImageDraw, ImageTk
 
-from Modules.constants import COLORE_BG, COLORE_BORDO, COLORE_SUPERFICIE, COLORE_TESTO, FONT
+from Modules.UI.constants import COLORE_BG, COLORE_BORDO, COLORE_SUPERFICIE, COLORE_TESTO, FONT
 
 
 def checkbox_icon(parent, checked):

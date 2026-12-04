@@ -1,6 +1,6 @@
 from tkinter import ttk
 
-from Modules.constants import (
+from Modules.UI.constants import (
     COLORE_ACCENTO, COLORE_ACCENTO_CHIARO, COLORE_ACCENTO_PREMUTO, COLORE_BG,
     COLORE_BORDO, COLORE_BORDO_NAVIGAZIONE, COLORE_BORDO_NON_PREMIBILE, COLORE_NAVIGAZIONE_CHIARO,
     COLORE_PULSANTE_NON_PREMIBILE, COLORE_SECONDARIO, COLORE_SUPERFICIE, COLORE_TESTATA, COLORE_TESTO,
@@ -92,6 +92,8 @@ def configura_tema(root, main_color=COLORE_BG, secondary_color=COLORE_TESTATA):
     style.configure("DatabaseStatus.TLabel", font=FONT_PICCOLO, padding=(8, 3), foreground=muted)
     style.configure("DatabaseSelected.TLabel", font=FONT_PICCOLO, padding=(8, 3),
                     background=tint, foreground=COLORE_TESTO)
+    style.configure("DatabaseWarning.TLabel", font=FONT_PICCOLO, padding=(8, 3),
+                    background="#ffe4aa", foreground="#5b350b")
     style.configure("Summary.TLabel", background=tint,
                     foreground=COLORE_TESTO, font=FONT_PULSANTE, padding=(10, 5))
     style.configure("Error.TLabel", foreground=testo_leggibile(main_color, "#a12922"))

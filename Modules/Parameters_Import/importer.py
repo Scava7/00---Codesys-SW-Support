@@ -4,7 +4,7 @@ from queue import Empty, Queue
 from threading import Thread
 from tkinter import filedialog, ttk
 
-from Modules.buttons_home import crea_button_generico
+from Modules.UI.buttons_home import crea_button_generico
 
 from .db_access import ParameterDifference, leggi_valori_db, scrivi_valori
 from .gui import ParameterResults, open_parameter_results

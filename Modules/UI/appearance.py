@@ -7,8 +7,8 @@ from tempfile import NamedTemporaryFile
 from tkinter import colorchooser, messagebox, ttk
 
 from Modules.Parameters_Import.gui import monitor_work_area
-from Modules.constants import COLORE_BG, COLORE_TESTATA
-from Modules.ui_theme import testo_leggibile
+from Modules.UI.constants import COLORE_BG, COLORE_TESTATA
+from Modules.UI.ui_theme import testo_leggibile
 
 
 DEFAULT_COLORS = (COLORE_BG, COLORE_TESTATA)
@@ -18,7 +18,7 @@ COLOR_KEYS = ("main_color", "secondary_color")
 def settings_path():
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().with_name("settings.json")
-    return Path(__file__).resolve().parents[1] / "settings.json"
+    return Path(__file__).resolve().parents[2] / "settings.json"
 
 
 def _read_settings(path):

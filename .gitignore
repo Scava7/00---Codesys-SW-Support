@@ -46,6 +46,7 @@ Thumbs.db
 # Tkinter .ico o immagini generate
 *.ico
 *.png
+!/Modules/UI/logo dragflow NL_335x70.png
 
 # Cartelle create da PyInstaller (o simili)
 build/
