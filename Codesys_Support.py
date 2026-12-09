@@ -11,6 +11,7 @@ from Modules.DB_Selection.database_validation_gui import DatabaseValidationStatu
 from Modules.DB_Selection.load_mach_details import load_mach_details
 from Modules.DB_Selection.select_DB import crea_selettore_database
 from Modules.HMI_Text.replace_HMI_texts import replace_text
+from Modules.HMI_Upload.gui import open_hmi_upload
 from Modules.IO_Struct.generate_IO_struct import converti_xml_in_yaml
 from Modules.JMobile_Events.JMobile_Event_XML_generator import genera_allarmi_xml
 from Modules.Parameters_Import.importer import ParameterImportView
@@ -76,6 +77,8 @@ def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, camb
     ttk.Separator(footer, orient="horizontal").pack(fill="x", pady=(0, 8))
     ttk.Button(footer, text="Aspetto…", style="Appearance.TButton", command=cambia_aspetto).pack(side="left")
     ttk.Button(footer, text="Esci", style="Navigation.TButton", command=root.quit).pack(side="right")
+    ttk.Button(footer, text="Invia DF_Pack.zip all’HMI", style="Navigation.TButton",
+               command=lambda: open_hmi_upload(root)).pack(side="right", padx=(0, 8))
 
     body = ttk.Frame(home, padding=(22, 16, 22, 8))
     body.pack(fill="both", expand=True)

@@ -1,14 +1,17 @@
-import sqlite3
-import pandas as pd
 import os
-from datetime import datetime
-from tkinter import filedialog, messagebox
-from Modules.TXT_Generator.Text_blocks.fb_sts_block import sts_blocks
-from Modules.TXT_Generator.Text_blocks.fb_hmi_cmd_blocks import hmi_cmd_blocks
-from Modules.TXT_Generator.Text_blocks.fb_default_parameters import default_parameters_block
-from Modules.TXT_Generator.Text_blocks.fb_actual_parameters import actual_par_block, actual_par_block_new
-from Modules.TXT_Generator.constants import PLC, HMI
+import re
+import sqlite3
 import subprocess
+from contextlib import closing
+from datetime import datetime
+
+import pandas as pd
+
+from Modules.TXT_Generator.Text_blocks.fb_actual_parameters import actual_par_block_new
+from Modules.TXT_Generator.Text_blocks.fb_default_parameters import default_parameters_block
+from Modules.TXT_Generator.Text_blocks.fb_hmi_cmd_blocks import hmi_cmd_blocks
+from Modules.TXT_Generator.Text_blocks.fb_sts_block import sts_blocks
+from Modules.TXT_Generator.constants import PLC
 
 
 def to_st_string(val: str) -> str:
@@ -21,6 +24,42 @@ def to_st_string(val: str) -> str:
     if s.strip().upper() == "N/D":
         return "''"
     return "'" + s.replace("'", "''") + "'"
+
+
+def read_machine_id(conn):
+    fields = (("Customer name", "str"), ("Machine model", "str"), ("Serial number", "dint"))
+    try:
+        rows = conn.execute(
+            "SELECT description, factory_value, global_variable FROM MACH_DETAILS WHERE description IN (?, ?, ?)",
+            tuple(description for description, _ in fields),
+        ).fetchall()
+    except sqlite3.Error as error:
+        raise ValueError(f"Impossibile leggere i dati macchina da MACH_DETAILS. {error}") from error
+
+    details = {}
+    for description, value, tag in rows:
+        if description in details:
+            raise ValueError(f"MACH_DETAILS contiene più righe per «{description}».")
+        details[description] = (value, tag)
+
+    for description, kind in fields:
+        if description not in details:
+            raise ValueError(f"Manca la riga «{description}» in MACH_DETAILS.")
+        value, raw_tag = details[description]
+        tag = raw_tag.strip() if isinstance(raw_tag, str) else ""
+        if not tag:
+            raise ValueError(f"Manca global_variable in MACH_DETAILS per «{description}».")
+        if any(character in tag for character in "\r\n;:/'\"()"):
+            raise ValueError(f"global_variable non valida in MACH_DETAILS per «{description}».")
+
+        if kind == "str":
+            literal = to_st_string(value)
+        else:
+            literal = str(value).strip()
+            if not re.fullmatch(r"[+-]?[0-9]+", literal):
+                raise ValueError(f"Il factory_value di «{description}» in MACH_DETAILS deve essere un numero intero.")
+        yield description, value, tag, kind, literal
+
 
 
 def path_to_file(path_db, device):
@@ -46,80 +85,53 @@ def path_to_file(path_db, device):
 
 
 def genera_file_txt(db_path, sts_tables, par_tables, hmi_cmd_tables, device, path_db, output_dir=None, mach_details=None):
-    conn = sqlite3.connect(db_path)
-    contenuto = []
-
     # === INTESTAZIONE FILE ===
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     nome_db = os.path.basename(db_path)
 
-    # Estrazione dati da MACH_DETAILS in base alla descrizione
-    try:
-        df_details: pd.DataFrame = pd.read_sql_query(
-            "SELECT description, factory_value FROM MACH_DETAILS", conn
+    with closing(sqlite3.connect(db_path)) as conn:
+        details = list(read_machine_id(conn))
+        contenuto = [
+            "//" * 50,
+            f"//Generated: {now}",
+            f"//Source database: {nome_db}",
+            *(f"//{description}: {value if value is not None else 'N/D'}"
+              for description, value, _, _, _ in details),
+            f"//Device: {device}",
+            "//" * 50,
+        ]
+        tag_width = max(len(tag) for _, _, tag, _, _ in details)
+        literal_width = max(len(literal) for _, _, _, _, literal in details)
+        contenuto.extend(
+            f"(*Machine ID details*)    {tag:<{tag_width}} := "
+            f"{literal + ';':<{literal_width + 1}}    // [{kind}] {description}"
+            for description, _, tag, kind, literal in details
         )
 
-        def get_value(desc: str) -> str:
-            # Selezione "type-checker friendly"
-            sub = df_details.loc[df_details["description"] == desc, ["factory_value"]]
-            return str(sub.iloc[0, 0]) if not sub.empty else "N/D"
+        # write the default parameters block only on PLC file
+        if device == PLC:
+            for nome_tabella, header_label in par_tables:
+                df_par_bool = pd.read_sql_query(f"SELECT * FROM {nome_tabella}", conn)
+                blocco_default_par_bool = default_parameters_block(df_par_bool, header_label)
+                contenuto.extend(blocco_default_par_bool)
 
-        customer = get_value("Customer name")
-        model = get_value("Machine model")
-        serial = get_value("Serial number")
-    except Exception as e:
-        print(f"[ERRORE] Lettura MACH_DETAILS fallita: {e}")
-        customer = model = serial = "N/D"
-
-    intestazione = [
-        "//" * 50,
-        f"//Generated: {now}",
-        f"//Source database: {nome_db}",
-        f"//Customer name: {customer}",
-        f"//Machine model: {model}",
-        f"//Serial number: {serial}",
-        f"//Device: {device}",
-        "//" * 50,
-    ]
-
-    contenuto = []
-    contenuto.extend(intestazione)
-
-    # === MACHINE ID DETAILS (scritti come stringhe ST) ===
-    machine_id_block = [
-        f"(*Machine ID details*)    IO.System.Vis.Customer_Name   := {to_st_string(customer)};    // [str] Name of the final customer",
-        f"(*Machine ID details*)    IO.System.Vis.Model           := {to_st_string(model)};       // [str] Machine model",
-        f"(*Machine ID details*)    IO.System.Vis.Serial_ID       := {serial};                    // [dint] Serial number",
-    ]
-    contenuto.extend(machine_id_block)
-
-    # write the default parameters block only on PLC file
-    if device == PLC:
+        # write the actual parameters block on both file (PLC and HMI)
         for nome_tabella, header_label in par_tables:
-            df_par_bool = pd.read_sql_query(f"SELECT * FROM {nome_tabella}", conn)
-            blocco_default_par_bool = default_parameters_block(df_par_bool, header_label)
-            contenuto.extend(blocco_default_par_bool)
+            df = pd.read_sql_query(f"SELECT * FROM {nome_tabella}", conn)
+            act_par_block = actual_par_block_new(df, header_label)
+            contenuto.extend(act_par_block)
 
-    # write the actual parameters block on both file (PLC and HMI)
-    for nome_tabella, header_label in par_tables:
-        df = pd.read_sql_query(f"SELECT * FROM {nome_tabella}", conn)
-        # act_par_block = actual_par_block(df, header_label, device)
-        act_par_block = actual_par_block_new(df, header_label)
-        contenuto.extend(act_par_block)
+        # write the status block on both file (PLC and HMI)
+        for nome_tabella, header_label in sts_tables:
+            df = pd.read_sql_query(f"SELECT * FROM {nome_tabella}", conn)
+            blocco_status = sts_blocks(df, header_label, device)
+            contenuto.extend(blocco_status)
 
-    # write the status block on both file (PLC and HMI)
-    for nome_tabella, header_label in sts_tables:
-        df = pd.read_sql_query(f"SELECT * FROM {nome_tabella}", conn)
-        blocco_status = sts_blocks(df, header_label, device)
-        contenuto.extend(blocco_status)
-
-    # write the hmi cmd block on both file (PLC and HMI)
-    for nome_tabella, header_label in hmi_cmd_tables:
-        df = pd.read_sql_query(f"SELECT * FROM {nome_tabella}", conn)
-        blocco_status = hmi_cmd_blocks(df, header_label, device)
-        contenuto.extend(blocco_status)
-
-    conn.close()
+        # write the hmi cmd block on both file (PLC and HMI)
+        for nome_tabella, header_label in hmi_cmd_tables:
+            df = pd.read_sql_query(f"SELECT * FROM {nome_tabella}", conn)
+            blocco_status = hmi_cmd_blocks(df, header_label, device)
+            contenuto.extend(blocco_status)
 
     # insert HERE the function to generate the file name
     if output_dir:
