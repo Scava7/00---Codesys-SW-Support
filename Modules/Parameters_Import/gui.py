@@ -97,6 +97,8 @@ class ParameterResults(ttk.Frame):
         summary = f"Differenze: {len(differences)}"
         if compared is not None:
             summary += f"   ·   Parametri confrontati: {compared}"
+        if unread:
+            summary += f"   ·   Tag non trovate o non lette: {len(unread)}"
         ttk.Label(status, text=summary, style="Summary.TLabel").pack(side="left")
 
         if not differences:
@@ -117,7 +119,7 @@ class ParameterResults(ttk.Frame):
                 else:
                     details.pack(fill="x", pady=(0, 8), after=status)
 
-            ttk.Button(status, text=f"Tag non lette ({len(unread)})", command=toggle_details).pack(side="right")
+            ttk.Button(status, text=f"Mostra tag non trovate ({len(unread)})", command=toggle_details).pack(side="right")
 
         table_frame = ttk.Frame(self)
         table_frame.pack(fill="both", expand=True)

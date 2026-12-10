@@ -6,22 +6,51 @@ from tkinter import filedialog, ttk
 
 from Modules.UI.buttons_home import crea_button_generico
 
-from .db_access import ParameterDifference, leggi_valori_db, scrivi_valori
+from .db_access import PARAMETER_TABLES, ParameterDifference, leggi_valori_db, same_value, scrivi_valori
 from .gui import ParameterResults, open_parameter_results
 from .opcua_import import IP_ADDRESS, apply_opcua_changes, compare_opcua_parameters
-from .parser import parse_txtrecipe
+from .parser import parse_txtrecipe, tag_name
 
 
 def confronta_ricetta(db_path, recipe_path):
-    param_bool, param_int, param_mach = parse_txtrecipe(recipe_path)
+    """Verifica ogni tag del DB nel file .txtrecipe.
+
+    Ritorna (differenze, tag non trovate o non valide, numero di tag confrontate).
+    """
+    recipe = parse_txtrecipe(recipe_path)
     parameters = leggi_valori_db(db_path)
-    differences = []
-    for table, actual_values in (("PAR_BOOL", param_bool), ("PAR_INT", param_int), ("MACH_DETAILS", param_mach)):
-        for index, value in actual_values.items():
-            stored, description, unit, variable = parameters[table].get(index, (None, "", "", ""))
-            if stored != value:
-                differences.append(ParameterDifference(table, index, description, unit, stored, value, variable))
-    return differences
+    differences, missing = [], list(recipe.invalid)
+    compared = 0
+    by_index = {"PAR_BOOL": recipe.par_bool, "PAR_INT": recipe.par_int}
+
+    for table in PARAMETER_TABLES:
+        for index, stored, description, unit, variable in parameters[table]:
+            variable = variable or ""
+            label = f"{table}[{index}]" + (f" · {variable}" if variable.strip() else "")
+            if table in by_index:
+                if index not in by_index[table]:
+                    missing.append(f"{label} · non trovata nel file")
+                    continue
+                value = by_index[table][index]
+            else:
+                name = tag_name(variable)
+                if not name:
+                    missing.append(f"{label} · global_variable mancante nel database")
+                    continue
+                if name.lower() not in recipe.tags:
+                    missing.append(f"{label} · tag «{name}» non trovata nel file")
+                    continue
+                value = recipe.tags[name.lower()][1]
+            compared += 1
+            if not same_value(table, stored, value):
+                differences.append(ParameterDifference(table, index, description or "", unit or "",
+                                                       stored, value, variable))
+
+    for table, values in by_index.items():
+        known = {row[0] for row in parameters[table]}
+        missing.extend(f"{table}[{index}] · presente nel file ma non nel database"
+                       for index in sorted(values) if index not in known)
+    return differences, missing, compared
 
 
 class ParameterImportView(ttk.Frame):
@@ -85,11 +114,12 @@ class ParameterImportView(ttk.Frame):
         if not path:
             return
         try:
-            differences = confronta_ricetta(self.db_path, path)
+            differences, missing, compared = confronta_ricetta(self.db_path, path)
         except Exception as error:
             self._show_notice(f"Errore durante l'importazione: {error}", error=True)
             return
-        self.show_comparison(differences, scrivi_valori, source_label="Valore File")
+        self.show_comparison(differences, scrivi_valori, source_label="Valore File",
+                             unread=missing, compared=compared)
 
     def import_opcua(self):
         self._clear_content()

@@ -1,35 +1,58 @@
 # parser.py
 import re
+from dataclasses import dataclass, field
+
+# Esempi di righe valide:
+#   _101_From_PLC_to_HMI_Parameters.PAR_BOOL[0]:=FALSE
+#   _101_From_PLC_to_HMI_Parameters.PAR_INT[12]:=-350
+#   _101_From_PLC_to_HMI_Parameters.Customer_Name:='Cliente'
+LINE_RE = re.compile(r"^(?P<path>[^:=]+?)\s*:=\s*(?P<value>.*?)\s*;?\s*$")
+ARRAY_RE = re.compile(r"(?:^|\.)(?P<table>PAR_BOOL|PAR_INT)\[\s*(?P<index>\d+)\s*\]$", re.IGNORECASE)
+
+
+@dataclass
+class RecipeValues:
+    par_bool: dict = field(default_factory=dict)   # {n: "TRUE"/"FALSE"}
+    par_int: dict = field(default_factory=dict)    # {n: int}
+    tags: dict = field(default_factory=dict)       # {nome tag in minuscolo: (nome, valore testo)}
+    invalid: list = field(default_factory=list)    # righe con valore non interpretabile
+
+
+def tag_name(variable):
+    """Ultimo segmento del nome (dopo l'ultimo punto), es. 'GVL.Customer_Name' -> 'Customer_Name'."""
+    return str(variable or "").strip().rsplit(".", 1)[-1].strip()
+
+
+def _unquote(value):
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        return value[1:-1]
+    return value
+
 
 def parse_txtrecipe(path):
-    with open(path, "r", encoding="utf-8") as f:
-        righe = [r.strip() for r in f if r.strip()]
-
-    bool_lines, int_lines, mach_lines = [], [], []
-    mode = None
-    for line in righe[1:]:
-        if "_Parameters.PAR_BOOL[" in line:
-            mode = "bool"
-        elif "_Parameters.PAR_INT[" in line:
-            mode = "int"
-        elif re.match(r'^[^:=\[\]]+$', line) and ":" not in line:
-            mode = "mach"
-        if mode == "bool":
-            bool_lines.append(line)
-        elif mode == "int":
-            int_lines.append(line)
-        elif mode == "mach":
-            mach_lines.append(line)
-
-    def parse_line(line):
-        match = re.search(r"\[(\d+)\]\s*:=\s*(TRUE|FALSE|-?\d+)", line, re.IGNORECASE)
-        if not match:
-            return (None, None)
-        index = int(match.group(1))
-        value_raw = match.group(2).upper()
-        return (index, value_raw if value_raw in ["TRUE", "FALSE"] else int(value_raw))
-
-    param_bool = dict(parse_line(l) for l in bool_lines)
-    param_int = dict(parse_line(l) for l in int_lines)
-    param_mach = dict(zip(["A", "B", "C", "D"], mach_lines))
-    return param_bool, param_int, param_mach
+    values = RecipeValues()
+    with open(path, "r", encoding="utf-8-sig") as f:
+        for number, raw in enumerate(f, start=1):
+            line = raw.strip()
+            match = LINE_RE.match(line) if line else None
+            if not match:
+                continue
+            target, value = match.group("path").strip(), match.group("value")
+            array = ARRAY_RE.search(target)
+            if array:
+                table, index = array.group("table").upper(), int(array.group("index"))
+                try:
+                    if table == "PAR_BOOL":
+                        text = value.upper()
+                        if text not in ("TRUE", "FALSE"):
+                            raise ValueError
+                        values.par_bool[index] = text
+                    else:
+                        values.par_int[index] = int(value)
+                except ValueError:
+                    values.invalid.append(f"Riga {number}: {target} · valore non valido «{value}»")
+                continue
+            name = tag_name(target)
+            if name:
+                values.tags[name.lower()] = (name, _unquote(value))
+    return values

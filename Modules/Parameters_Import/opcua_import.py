@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from Modules.DB_Excel.sqlite_workbook import open_existing_database, read_only_database
 
-from .db_access import ParameterDifference
+from .db_access import ParameterDifference, same_value
 
 
 IP_ADDRESS = "192.168.10.30"
@@ -16,7 +16,7 @@ NAMESPACE_URI = "CODESYSSPV3/3S/IecVarAccess"
 NODE_PREFIX = '|var|ecomatDisplay/7"/Basic.Application.'
 BATCH_SIZE = 32
 SPARE_NAMES = {"x_spare", "i_spare", "di_spare", "r_spare", "s_spare"}
-PARAMETER_TABLES = {"PAR_BOOL": "''", "PAR_INT": "measurment_unit"}
+PARAMETER_TABLES = {"PAR_BOOL": "''", "PAR_INT": "measurment_unit", "MACH_DETAILS": "''"}
 
 
 class OpcUaImportError(Exception):
@@ -73,7 +73,11 @@ def load_parameters(db_path):
             ).fetchall()
             occurrences = Counter(row[0] for row in rows)
             for index, description, unit, value, variable in rows:
-                if not isinstance(variable, str) or not variable.strip() or variable.strip().lower() in SPARE_NAMES:
+                if not isinstance(variable, str) or not variable.strip():
+                    if table == "MACH_DETAILS":
+                        unread.append(f"{table}[{index}] · global_variable mancante nel database")
+                    continue
+                if variable.strip().lower() in SPARE_NAMES:
                     continue
                 param = Parameter(table, index, description or "", unit or "", value, variable)
                 if index is None or occurrences[index] != 1:
@@ -123,21 +127,25 @@ async def read_values(parameters):
 def read_parameter_value(parameter, data_value):
     status = data_value.StatusCode
     if status is not None and not status.is_good():
+        if status.name == "BadNodeIdUnknown":
+            raise ValueError("tag non trovata sul PLC")
         raise ValueError(f"qualità OPC UA {status.name}")
     value = data_value.Value.Value if data_value.Value is not None else None
     if parameter.table == "PAR_BOOL" and isinstance(value, bool):
         return "TRUE" if value else "FALSE"
     if parameter.table == "PAR_INT" and type(value) is int and -(2**63) <= value < 2**63:
         return value
+    # MACH_DETAILS: Customer_Name/Model sono STRING, Serial_ID è DINT; nel DB factory_value è TEXT.
+    if parameter.table == "MACH_DETAILS" and isinstance(value, str):
+        return value
+    if parameter.table == "MACH_DETAILS" and type(value) is int:
+        return str(value)
     kind = data_value.Value.VariantType.name if data_value.Value is not None else "Null"
     raise ValueError(f"valore OPC UA di tipo {kind} non compatibile con {parameter.table}")
 
 
 def same_as_database(parameter, value):
-    if parameter.table == "PAR_BOOL":
-        text = str(parameter.stored_value).strip().upper()
-        return {"1": "TRUE", "0": "FALSE"}.get(text, text) == value
-    return parameter.stored_value == value
+    return same_value(parameter.table, parameter.stored_value, value)
 
 
 def compare_opcua_parameters(db_path):
