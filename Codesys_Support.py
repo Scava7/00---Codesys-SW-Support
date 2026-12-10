@@ -12,8 +12,10 @@ from Modules.DB_Selection.load_mach_details import load_mach_details
 from Modules.DB_Selection.select_DB import crea_selettore_database
 from Modules.HMI_Text.replace_HMI_texts import replace_text
 from Modules.HMI_Upload.gui import open_hmi_upload
+from Modules.IG502_Cloud.gui import IG502CloudView
 from Modules.IO_Struct.generate_IO_struct import converti_xml_in_yaml
 from Modules.JMobile_Events.JMobile_Event_XML_generator import genera_allarmi_xml
+from Modules.Parameters_Import.gui import monitor_work_area
 from Modules.Parameters_Import.importer import ParameterImportView
 from Modules.TXT_Generator.generate_txt import genera_txt
 from Modules.UI.appearance import apri_aspetto, load_colors, settings_path
@@ -63,7 +65,7 @@ def crea_scheda_database(parent, db_path_var, monitor):
     aggiorna_database()
 
 
-def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, cambia_aspetto):
+def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, apri_ig502, cambia_aspetto):
     home = ttk.Frame(root)
     header = ttk.Frame(home, style="Header.TFrame", padding=(22, 13))
     header.pack(fill="x")
@@ -107,6 +109,8 @@ def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, camb
                   ("ALARMS", "WARNINGS"))
     crea_button_generico("Generate IO Struct", converti_xml_in_yaml, left,
                          description="Esporta la struttura IO da XML a YAML.")
+    database_tool(left, "Generate InHand IG502 files", "Crea tags.json e config.json per l’invio MQTT al cloud.",
+                  apri_ig502)
 
     database_tool(right, "Import actual parameters", "Confronta i parametri da ricetta o OPC UA.", apri_import_parametri)
     database_tool(right, "Compare Databases", "Confronta dati e regole in un report HTML.", confronta_database)
@@ -119,6 +123,22 @@ def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, camb
     return home
 
 
+LARGHEZZA_PREFERITA = 900
+
+
+def adatta_finestra(root):
+    """Dimensiona la finestra sul contenuto della home: nessuna misura fissa da aggiornare."""
+    root.update_idletasks()
+    left, top, right, bottom = monitor_work_area(root)
+    massima_larghezza, massima_altezza = right - left - 16, bottom - top - 48
+    larghezza = min(max(LARGHEZZA_PREFERITA, root.winfo_reqwidth()), massima_larghezza)
+    altezza = min(root.winfo_reqheight(), massima_altezza)
+    root.minsize(min(root.winfo_reqwidth(), massima_larghezza), altezza)
+    x = left + (right - left - larghezza) // 2
+    y = top + max(0, (bottom - top - altezza - 48) // 2)
+    root.geometry(f"{larghezza}x{altezza}+{x}+{y}")
+
+
 def main():
     def resource_path(relative_path):
         if getattr(sys, "frozen", False):
@@ -128,8 +148,6 @@ def main():
     root = tk.Tk()
     root.title("CODESYS SW SUPPORT")
     root.iconbitmap(resource_path("logo_codesys_support.ico"))
-    root.geometry("900x680")
-    root.minsize(720, 630)
     preferences = settings_path()
     colors = load_colors(preferences)
     configura_tema(root, *colors)
@@ -142,19 +160,26 @@ def main():
 
         apri_aspetto(root, colors, preferences, applica_colori)
 
-    def apri_import_parametri(db_path):
+    def apri_pagina(view_class, db_path):
         def torna_al_menu():
             page.destroy()
             home.pack(fill="both", expand=True)
 
-        page = ParameterImportView(root, db_path, torna_al_menu)
+        page = view_class(root, db_path, torna_al_menu)
         home.pack_forget()
         page.pack(fill="both", expand=True)
 
+    def apri_import_parametri(db_path):
+        apri_pagina(ParameterImportView, db_path)
+
+    def apri_ig502(db_path):
+        apri_pagina(IG502CloudView, db_path)
+
     db_path_var = tk.StringVar(root)
     monitor = TableMonitor(root, db_path_var, refresh_interval_ms=2000)
-    home = crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, cambia_aspetto)
+    home = crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, apri_ig502, cambia_aspetto)
     home.pack(fill="both", expand=True)
+    adatta_finestra(root)
     root.mainloop()
 
 
