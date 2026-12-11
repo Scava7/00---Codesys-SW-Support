@@ -134,9 +134,8 @@ def _problemi_riga(riga, nomi_abilitati, conteggio_id):
         problemi["global_variable"] = "nome della tag mancante o spare"
     elif nomi_abilitati[nome] > 1:
         problemi["global_variable"] = "nome ripetuto tra le tag abilitate"
-    for campo in ("measurment_unit", "exchange_variable"):
-        if riga.get(campo) is not None and not isinstance(riga[campo], str):
-            problemi[campo] = "deve contenere testo"
+    if riga.get("measurment_unit") is not None and not isinstance(riga["measurment_unit"], str):
+        problemi["measurment_unit"] = "deve contenere testo"
 
     antispam = riga.get("anti_spam_filter_s")
     if antispam is not None and (type(antispam) is not int or antispam < 0):
@@ -171,8 +170,6 @@ def _crea_tag(riga):
         tag["unit"] = riga["measurment_unit"]
     if riga.get("anti_spam_filter_s") is not None:
         tag["anti_spam_filter_s"] = riga["anti_spam_filter_s"]
-    if not _vuoto(riga.get("exchange_variable")):
-        tag["exchange_variable"] = riga["exchange_variable"]
     tipo = _testo(riga.get("thresh_type")) or "ON_CHANGE"
     tag["thresh_type"] = tipo
     nome_scala = None
