@@ -52,3 +52,9 @@ Thumbs.db
 build/
 dist/
 *.spec
+
+# Credenziali locali (modello: Modules/IG502_Cloud/credenziali_gateway_esempio.py)
+Modules/IG502_Cloud/credenziali_gateway.py
+
+# Chiavi SSH dei dispositivi registrate al primo collegamento
+ig502_known_hosts

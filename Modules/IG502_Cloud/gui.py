@@ -4,14 +4,17 @@ from queue import Empty, Queue
 from threading import Thread
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
-from Modules.Parameters_Import.gui import monitor_work_area
 from Modules.Parameters_Import.opcua_import import IP_ADDRESS
 from Modules.UI.appearance import settings_path
 from Modules.UI.constants import COLORE_BORDO, COLORE_SUPERFICIE, COLORE_TESTO, FONT
 
 from .catalogo import costruisci_catalogo
-from .configurazione import CARTELLA_CERTIFICATI, CARTELLA_CONFIG, crea_config, file_da_installare, salva_file
-from .invio_gateway import INDIRIZZO_PREDEFINITO, PORTA_SSH, UTENTE_PREDEFINITO, invia_al_gateway
+from .configurazione import crea_config, file_da_installare, salva_file
+try:
+    from .credenziali_gateway import INDIRIZZO_IG502, PASSWORD_IG502, UTENTE_IG502
+except ImportError:  # credenziali_gateway.py non è su git: senza, l'invio chiede di crearlo
+    from .credenziali_gateway_esempio import INDIRIZZO_IG502, PASSWORD_IG502, UTENTE_IG502
+from .invio_gateway import PORTA_SSH, invia_al_gateway
 from .pacchetto_dispositivo import leggi_pacchetto
 from .verifica_opcua import verifica_nodi
 
@@ -42,6 +45,7 @@ class IG502CloudView(ttk.Frame):
         self.occupato = False
         self.zip_var = tk.StringVar(self)
         self.indirizzo_var = tk.StringVar(self, IP_ADDRESS)
+        self.gateway_var = tk.StringVar(self, INDIRIZZO_IG502)
         self.indirizzo_var.trace_add("write", lambda *_: setattr(self, "verifica", None))
 
         header = ttk.Frame(self)
@@ -65,6 +69,9 @@ class IG502CloudView(ttk.Frame):
         ttk.Label(dispositivo, text="Indirizzo HMI (OPC UA)").grid(row=3, column=0, sticky="w", padx=(0, 10))
         self.indirizzo = ttk.Entry(dispositivo, textvariable=self.indirizzo_var, width=20)
         self.indirizzo.grid(row=3, column=1, sticky="w", pady=3)
+        ttk.Label(dispositivo, text="Indirizzo IG502 (SFTP)").grid(row=4, column=0, sticky="w", padx=(0, 10))
+        self.gateway = ttk.Entry(dispositivo, textvariable=self.gateway_var, width=20)
+        self.gateway.grid(row=4, column=1, sticky="w", pady=3)
 
         ttk.Separator(self).pack(fill="x", pady=12)
         intestazione = ttk.Frame(self)
@@ -80,7 +87,7 @@ class IG502CloudView(ttk.Frame):
         azioni.pack(side="bottom", fill="x", pady=(8, 0))
         self.salva = ttk.Button(azioni, text="Salva file…", style="Primary.TButton", command=self.salva_file)
         self.salva.pack(side="left", padx=(0, 8))
-        self.invia = ttk.Button(azioni, text="Invia al gateway…", command=self.apri_invio)
+        self.invia = ttk.Button(azioni, text="Invia al gateway", command=self.apri_invio)
         self.invia.pack(side="left")
         self.avviso = ttk.Label(self, wraplength=700)
         self.avviso.pack(side="bottom", fill="x", pady=(8, 0))
@@ -124,7 +131,7 @@ class IG502CloudView(ttk.Frame):
         pronto = not self.occupato and self.pacchetto is not None and self.catalogo is not None and self.catalogo.valido
         for pulsante in (self.salva, self.invia):
             pulsante.state(["!disabled"] if pronto else ["disabled"])
-        for controllo in (self.sfoglia, self.rianalizza, self.indirizzo):
+        for controllo in (self.sfoglia, self.rianalizza, self.indirizzo, self.gateway):
             controllo.state(["disabled"] if self.occupato else ["!disabled"])
 
     def analizza(self):
@@ -255,102 +262,29 @@ class IG502CloudView(ttk.Frame):
         self._prepara_file(scrivi)
 
     def apri_invio(self):
-        self._prepara_file(self._finestra_invio)
+        self._prepara_file(self._invia)
 
-    def _finestra_invio(self, files):
-        parent = self.winfo_toplevel()
-        window = tk.Toplevel(parent)
-        window.withdraw()
-        window.transient(parent)
-        window.title("Invia al gateway IG502")
-        window.resizable(False, False)
-        frame = ttk.Frame(window, padding=16)
-        frame.pack(fill="both", expand=True)
-        frame.columnconfigure(1, weight=1)
-        host = tk.StringVar(window, INDIRIZZO_PREDEFINITO)
-        utente = tk.StringVar(window, UTENTE_PREDEFINITO)
-        password = tk.StringVar(window)
-        eventi = Queue()
-        attivo = False
-        destinazioni = f"{CARTELLA_CONFIG}/\n{CARTELLA_CERTIFICATI}/"
-        ttk.Label(frame, text=f"SFTP porta {PORTA_SSH} (Developer mode)\n{destinazioni}",
-                  style="Summary.TLabel").grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 10))
-        campi = []
-        for riga, (etichetta, variabile, opzioni) in enumerate((("Indirizzo IG502", host, {}),
-                                                                ("Utente", utente, {}),
-                                                                ("Password", password, {"show": "•"})), start=1):
-            ttk.Label(frame, text=etichetta).grid(row=riga, column=0, sticky="w", padx=(0, 10))
-            campo = ttk.Entry(frame, textvariable=variabile, width=33, **opzioni)
-            campo.grid(row=riga, column=1, sticky="ew", pady=4)
-            campi.append(campo)
-        stato = ttk.Label(frame, wraplength=410)
-        stato.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+    def _invia(self, files):
+        indirizzo = self.gateway_var.get().strip()
+        if not indirizzo:
+            self._mostra_avviso("Inserisci l'indirizzo dell'IG502.", errore=True)
+            return
+        if not PASSWORD_IG502:
+            self._mostra_avviso("Password dell'IG502 non impostata: compila PASSWORD_IG502 in "
+                                "Modules/IG502_Cloud/credenziali_gateway.py (modello: "
+                                "credenziali_gateway_esempio.py).", errore=True)
+            return
+        elenco = "\n".join(remoto for _, remoto, _, _ in files)
+        if not messagebox.askyesno("Invia al gateway", f"Destinazione {indirizzo}:{PORTA_SSH}\n\n{elenco}\n\n"
+                                   "I file già presenti verranno sostituiti. Procedere?", parent=self.winfo_toplevel()):
+            return
+        known_hosts = settings_path().with_name("ig502_known_hosts")
 
-        def chiudi():
-            if not attivo:
-                window.destroy()
+        def fatto(_):
+            self._mostra_avviso(f"File caricati su {indirizzo}. Riavvia l'app ig502_scaleway_opcua da "
+                                "Python Edge Computing → App List (togli e rimetti Enable, poi Submit).")
 
-        def imposta_attivo(valore):
-            nonlocal attivo
-            attivo = valore
-            for controllo in campi + [annulla, invia]:
-                controllo.state(["disabled"] if attivo else ["!disabled"])
-
-        def controlla():
-            try:
-                tipo, dettaglio = eventi.get_nowait()
-            except Empty:
-                window.after(70, controlla)
-                return
-            imposta_attivo(False)
-            if tipo == "errore":
-                stato.configure(text=dettaglio, style="Error.TLabel")
-            else:
-                messagebox.showinfo("Invio completato", "File caricati sul gateway.\n\nRiavvia l'app "
-                                    "ig502_scaleway_opcua da Python Edge Computing → App List.", parent=window)
-                chiudi()
-
-        def avvia():
-            indirizzo = host.get().strip()
-            if not indirizzo or not utente.get().strip():
-                stato.configure(text="Inserisci indirizzo e utente.", style="Error.TLabel")
-                return
-            elenco = "\n".join(remoto for _, remoto, _, _ in files)
-            if not messagebox.askyesno("Conferma invio", f"Destinazione {indirizzo}:{PORTA_SSH}\n\n{elenco}\n\n"
-                                       "I file già presenti verranno sostituiti. Procedere?", parent=window):
-                return
-            known_hosts = settings_path().with_name("ig502_known_hosts")
-            credenziali = utente.get().strip(), password.get()
-
-            def trasferisci():
-                try:
-                    invia_al_gateway(files, host=indirizzo, username=credenziali[0], password=credenziali[1],
-                                     known_hosts=known_hosts)
-                except Exception as errore:
-                    eventi.put(("errore", str(errore) or "Connessione interrotta o tempo di attesa esaurito."))
-                else:
-                    eventi.put(("fatto", None))
-
-            imposta_attivo(True)
-            stato.configure(text="Trasferimento in corso…", style="Muted.TLabel")
-            Thread(target=trasferisci, daemon=True).start()
-            window.after(70, controlla)
-
-        piede = ttk.Frame(frame)
-        piede.grid(row=5, column=0, columnspan=2, sticky="e", pady=(12, 0))
-        annulla = ttk.Button(piede, text="Annulla", command=chiudi)
-        annulla.pack(side="left", padx=(0, 8))
-        invia = ttk.Button(piede, text="Invia", style="Primary.TButton", command=avvia)
-        invia.pack(side="left")
-        window.protocol("WM_DELETE_WINDOW", chiudi)
-        window.bind("<Escape>", lambda event: chiudi())
-
-        window.update_idletasks()
-        width, height = window.winfo_reqwidth(), window.winfo_reqheight()
-        left, top, right, bottom = monitor_work_area(parent)
-        x = max(left + 8, min(parent.winfo_x() + (parent.winfo_width() - width) // 2, right - width - 16))
-        y = max(top + 8, min(parent.winfo_y() + (parent.winfo_height() - height) // 2, bottom - height - 48))
-        window.geometry(f"+{x}+{y}")
-        window.deiconify()
-        window.grab_set()
-        campi[2].focus_set()
+        self._in_background(
+            lambda: invia_al_gateway(files, host=indirizzo, username=UTENTE_IG502, password=PASSWORD_IG502,
+                                     known_hosts=known_hosts),
+            fatto, f"Invio dei file a {indirizzo}:{PORTA_SSH}…")

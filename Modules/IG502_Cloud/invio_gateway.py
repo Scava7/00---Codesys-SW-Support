@@ -11,8 +11,6 @@ from contextlib import suppress
 from uuid import uuid4
 
 PORTA_SSH = 222
-UTENTE_PREDEFINITO = "pyuser"
-INDIRIZZO_PREDEFINITO = "192.168.2.1"
 TEMPO_MASSIMO_S = 12
 
 
@@ -56,7 +54,7 @@ def _carica(sftp, remoto, contenuto, privato):
         raise
 
 
-def invia_al_gateway(files, *, host, password, username=UTENTE_PREDEFINITO, port=PORTA_SSH, known_hosts):
+def invia_al_gateway(files, *, host, password, username, port=PORTA_SSH, known_hosts):
     """files: [(relativo, remoto, contenuto, privato)] come da configurazione.file_da_installare."""
     try:
         import paramiko
@@ -72,8 +70,14 @@ def invia_al_gateway(files, *, host, password, username=UTENTE_PREDEFINITO, port
             ssh.connect(host, port=port, username=username, password=password, timeout=TEMPO_MASSIMO_S,
                         banner_timeout=TEMPO_MASSIMO_S, auth_timeout=TEMPO_MASSIMO_S,
                         channel_timeout=TEMPO_MASSIMO_S, look_for_keys=False, allow_agent=False)
+        except paramiko.AuthenticationException as errore:
+            raise OSError(f"Password rifiutata da {host}. Se hai riattivato Developer mode la password è cambiata: "
+                          "aggiornala in Modules/IG502_Cloud/credenziali_gateway.py.") from errore
         except paramiko.BadHostKeyException as errore:
             raise OSError(f"La chiave SSH del gateway {host} è diversa da quella registrata. Invio interrotto.") from errore
+        except OSError as errore:
+            raise OSError(f"Impossibile collegarsi a {host}:{port}. Controlla l'indirizzo dell'IG502 e che "
+                          "Developer mode sia attivo.") from errore
         with ssh.open_sftp() as sftp:
             sftp.get_channel().settimeout(TEMPO_MASSIMO_S)
             cartelle = {}
