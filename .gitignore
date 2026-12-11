@@ -58,3 +58,9 @@ Modules/IG502_Cloud/credenziali_gateway.py
 
 # Chiavi SSH dei dispositivi registrate al primo collegamento
 ig502_known_hosts
+
+# La configurazione di build va versionata (gli altri .spec no)
+!Codesys_Support.spec
+
+# Versione generata dalla build (versione_build.py)
+Modules/UI/_versione_build.py

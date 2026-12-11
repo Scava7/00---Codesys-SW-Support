@@ -25,6 +25,7 @@ from Modules.UI.constants import (
 )
 from Modules.UI.load_DF_logo import carica_logo
 from Modules.UI.ui_theme import configura_tema
+from Modules.UI.versione import versione_app
 
 
 def crea_scheda_database(parent, db_path_var, monitor):
@@ -65,7 +66,7 @@ def crea_scheda_database(parent, db_path_var, monitor):
     aggiorna_database()
 
 
-def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, apri_ig502, cambia_aspetto):
+def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, apri_ig502, cambia_aspetto, versione):
     home = ttk.Frame(root)
     header = ttk.Frame(home, style="Header.TFrame", padding=(22, 13))
     header.pack(fill="x")
@@ -78,6 +79,7 @@ def crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, apri
     footer.pack(side="bottom", fill="x")
     ttk.Separator(footer, orient="horizontal").pack(fill="x", pady=(0, 8))
     ttk.Button(footer, text="Aspetto…", style="Appearance.TButton", command=cambia_aspetto).pack(side="left")
+    ttk.Label(footer, text=f"Versione {versione}", style="Muted.TLabel").pack(side="left", padx=(12, 0))
     ttk.Button(footer, text="Esci", style="Navigation.TButton", command=root.quit).pack(side="right")
     ttk.Button(footer, text="Invia DF_Pack.zip all’HMI", style="Navigation.TButton",
                command=lambda: open_hmi_upload(root)).pack(side="right", padx=(0, 8))
@@ -145,8 +147,9 @@ def main():
             return os.path.join(sys._MEIPASS, relative_path)  # pyright: ignore[reportAttributeAccessIssue]
         return os.path.abspath(relative_path)
 
+    versione = versione_app()
     root = tk.Tk()
-    root.title("CODESYS SW SUPPORT")
+    root.title(f"CODESYS SW SUPPORT v{versione}")
     root.iconbitmap(resource_path("logo_codesys_support.ico"))
     preferences = settings_path()
     colors = load_colors(preferences)
@@ -177,7 +180,8 @@ def main():
 
     db_path_var = tk.StringVar(root)
     monitor = TableMonitor(root, db_path_var, refresh_interval_ms=2000)
-    home = crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, apri_ig502, cambia_aspetto)
+    home = crea_menu_principale(root, db_path_var, monitor, apri_import_parametri, apri_ig502, cambia_aspetto,
+                                versione)
     home.pack(fill="both", expand=True)
     adatta_finestra(root)
     root.mainloop()
