@@ -3,6 +3,7 @@ import sqlite3
 from tkinter import filedialog, messagebox
 from Modules.TXT_Generator.fb_generate_file import genera_file_txt, open_generated_files
 from Modules.TXT_Generator.constants import PLC, HMI
+from Modules.TXT_Generator.npp_tabs import close_exported_tabs
 
 def genera_txt(path_db):
     #path_db = scegli_file()
@@ -30,6 +31,13 @@ def genera_txt(path_db):
         ("hmi_cmd_bool", "HMI COMMANDS BOOL"),
         ("hmi_cmd_int", "HMI COMMANDS INT"),
     ]
+
+    # Chiude in Notepad++ gli export aperti in precedenza, prima di riscriverli:
+    # così Notepad++ non chiede di ricaricare un file cambiato su disco.
+    try:
+        close_exported_tabs()
+    except OSError as e:
+        print(f"[WARN] Impossibile chiudere i vecchi export in Notepad++: {e}")
 
     try:
         file_paths = []

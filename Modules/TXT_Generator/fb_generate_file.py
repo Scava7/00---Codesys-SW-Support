@@ -11,7 +11,7 @@ from Modules.TXT_Generator.Text_blocks.fb_actual_parameters import actual_par_bl
 from Modules.TXT_Generator.Text_blocks.fb_default_parameters import default_parameters_block
 from Modules.TXT_Generator.Text_blocks.fb_hmi_cmd_blocks import hmi_cmd_blocks
 from Modules.TXT_Generator.Text_blocks.fb_sts_block import sts_blocks
-from Modules.TXT_Generator.constants import PLC
+from Modules.TXT_Generator.constants import EXPORT_HEADER, PLC
 
 
 def to_st_string(val: str) -> str:
@@ -92,7 +92,7 @@ def genera_file_txt(db_path, sts_tables, par_tables, hmi_cmd_tables, device, pat
     with closing(sqlite3.connect(db_path)) as conn:
         details = list(read_machine_id(conn))
         contenuto = [
-            "//" * 50,
+            EXPORT_HEADER,
             f"//Generated: {now}",
             f"//Source database: {nome_db}",
             *(f"//{description}: {value if value is not None else 'N/D'}"
