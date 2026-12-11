@@ -9,9 +9,9 @@ from tempfile import NamedTemporaryFile
 from Modules.Parameters_Import.opcua_import import IP_ADDRESS, NODE_PREFIX
 
 APP_GATEWAY = "ig502_scaleway_opcua"
-CARTELLA_APP = f"/var/user/app/{APP_GATEWAY}"
 CARTELLA_CONFIG = f"/var/user/app/config/{APP_GATEWAY}"
-CARTELLA_CERTIFICATI = f"{CARTELLA_APP}/certs"
+# I certificati stanno nella cartella di configurazione: reimportare l'app cancella /var/user/app/<app>/.
+CARTELLA_CERTIFICATI = f"{CARTELLA_CONFIG}/certs"
 NAMESPACE_PREDEFINITO = 4
 PORTA_OPCUA = 4840
 
