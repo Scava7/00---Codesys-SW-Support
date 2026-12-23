@@ -1,13 +1,10 @@
 import xml.etree.ElementTree as ET
-import tkinter as tk
 from tkinter import filedialog, messagebox
 import yaml
 import os
 import re
 
 def scegli_file_xml():
-    root = tk.Tk()
-    root.withdraw()
     return filedialog.askopenfilename(
         title="Scegli un file XML",
         filetypes=[("File XML", "*.xml"), ("Tutti i file", "*.*")]
@@ -55,48 +52,52 @@ def parse_nodes(xml_node, type_definitions, ns):
 
     return result
 
+def genera_struttura_io(file_path):
+    """Scrive IO_Struct.yaml accanto all'XML di configurazione simboli e ne ritorna il percorso."""
+    tree = ET.parse(file_path)
+    root = tree.getroot()
+    base_dir = os.path.dirname(file_path)
+    ns = {'ns': 'http://www.3s-software.com/schemas/Symbolconfiguration.xsd'}
+
+    type_definitions = {}
+    for typedef in root.findall('.//ns:TypeUserDef', ns):
+        typename = typedef.get("name")
+        elements = []
+        for el in typedef.findall('ns:UserDefElement', ns):
+            elements.append({
+                'name': el.get("iecname"),
+                'type': el.get("type")
+            })
+        type_definitions[typename] = elements
+
+    program_root = None
+    for node in root.findall(".//ns:Node", ns):
+        for child in node.findall("ns:Node", ns):
+            if child.get("name") == "IO":
+                program_root = child
+                break
+        if program_root:
+            break
+
+    if program_root is None:
+        raise ValueError("Nessun nodo 'IO' trovato nel file XML.")
+
+    output_tree = {"IO": parse_nodes(program_root, type_definitions, ns)}
+    output_filename = os.path.join(base_dir, "IO_Struct.yaml")
+
+    with open(output_filename, "w") as f:
+        yaml.dump(output_tree, f, sort_keys=False, allow_unicode=True)
+    return output_filename
+
+
 def converti_xml_in_yaml():
+    """Versione con finestre di dialogo (vecchia home)."""
     file_path = scegli_file_xml()
     if not file_path:
         return
-
     try:
-        tree = ET.parse(file_path)
-        root = tree.getroot()
-        base_dir = os.path.dirname(file_path)
-        ns = {'ns': 'http://www.3s-software.com/schemas/Symbolconfiguration.xsd'}
-
-        type_definitions = {}
-        for typedef in root.findall('.//ns:TypeUserDef', ns):
-            typename = typedef.get("name")
-            elements = []
-            for el in typedef.findall('ns:UserDefElement', ns):
-                elements.append({
-                    'name': el.get("iecname"),
-                    'type': el.get("type")
-                })
-            type_definitions[typename] = elements
-
-        program_root = None
-        for node in root.findall(".//ns:Node", ns):
-            for child in node.findall("ns:Node", ns):
-                if child.get("name") == "IO":
-                    program_root = child
-                    break
-            if program_root:
-                break
-
-        if program_root is None:
-            messagebox.showerror("Errore", "Nessun nodo 'IO' trovato nel file XML.")
-            return
-
-        output_tree = {"IO": parse_nodes(program_root, type_definitions, ns)}
-        output_filename = os.path.join(base_dir, "IO_Struct.yaml")
-
-        with open(output_filename, "w") as f:
-            yaml.dump(output_tree, f, sort_keys=False, allow_unicode=True)
-
-        messagebox.showinfo("Successo", f"File generato:\n{output_filename}")
-
+        output_filename = genera_struttura_io(file_path)
     except Exception as e:
         messagebox.showerror("Errore", str(e))
+        return
+    messagebox.showinfo("Successo", f"File generato:\n{output_filename}")

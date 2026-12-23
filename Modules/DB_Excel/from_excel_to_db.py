@@ -43,7 +43,21 @@ def importa_excel_precedente(xlsx_path, db_path):
                 frame.to_sql(sheet_name, db, index=False, if_exists="replace")
 
 
+def crea_database_da_excel(xlsx_path, db_path):
+    """Crea il database SQLite dal file Excel. Ritorna True se il file è nel formato precedente (solo dati)."""
+    if is_file_locked(xlsx_path):
+        raise ValueError("Il file Excel è aperto o bloccato. Chiudilo prima di continuare.")
+    with closing(load_workbook(xlsx_path, read_only=True)) as workbook:
+        has_schema = SCHEMA_SHEET in workbook.sheetnames
+        if has_schema:
+            import_workbook(workbook, db_path)
+    if not has_schema:
+        importa_excel_precedente(xlsx_path, db_path)
+    return not has_schema
+
+
 def importa_excel_in_sqlite():
+    """Versione con finestre di dialogo (vecchia home)."""
     xlsx_path = scegli_file("Scegli il file Excel", [("Excel Workbook", "*.xlsx")])
     if not xlsx_path:
         return
@@ -57,17 +71,12 @@ def importa_excel_in_sqlite():
         return
 
     try:
-        with closing(load_workbook(xlsx_path, read_only=True)) as workbook:
-            has_schema = SCHEMA_SHEET in workbook.sheetnames
-            if has_schema:
-                import_workbook(workbook, db_path)
-        if not has_schema:
-            importa_excel_precedente(xlsx_path, db_path)
+        formato_precedente = crea_database_da_excel(xlsx_path, db_path)
     except Exception as error:
         messagebox.showerror("Errore importazione", str(error))
         return
 
     message = f"Importazione completata in:\n{db_path}"
-    if not has_schema:
+    if formato_precedente:
         message += "\n\nFormato Excel precedente. Il file contiene solo i dati delle tabelle."
     messagebox.showinfo("Completato", message)

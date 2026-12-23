@@ -7,7 +7,7 @@ from tkinter import filedialog, ttk
 from Modules.UI.buttons_home import crea_button_generico
 
 from .db_access import PARAMETER_TABLES, ParameterDifference, leggi_valori_db, same_value, scrivi_valori
-from .gui import ParameterResults, open_parameter_results
+from .gui import ParameterResults
 from .opcua_import import IP_ADDRESS, apply_opcua_changes, compare_opcua_parameters
 from .parser import parse_txtrecipe, tag_name
 
@@ -54,16 +54,20 @@ def confronta_ricetta(db_path, recipe_path):
 
 
 class ParameterImportView(ttk.Frame):
-    def __init__(self, parent, db_path, close):
-        super().__init__(parent, padding=22)
+    def __init__(self, parent, db_path, close=None):
+        super().__init__(parent, padding=(26, 20))
         self.db_path = db_path
         self.poll_id = None
 
         header = ttk.Frame(self)
         header.pack(fill="x", pady=(0, 13))
-        ttk.Button(header, text="← Menu principale", style="Navigation.TButton", command=close).pack(anchor="w", pady=(0, 14))
-        ttk.Label(header, text="Importa parametri attuali", style="PageTitle.TLabel").pack(anchor="w")
-        ttk.Label(header, text=Path(db_path).name, style="Muted.TLabel").pack(anchor="w", pady=(3, 0))
+        if close is not None:  # nella finestra con barra laterale non serve tornare a un menu
+            ttk.Button(header, text="← Menu principale", style="Navigation.TButton", command=close).pack(anchor="w", pady=(0, 14))
+        ttk.Label(header, text="Importa parametri", style="PageTitle.TLabel").pack(anchor="w")
+        ttk.Label(header, text=f"Database: {Path(db_path).name}", style="Muted.TLabel").pack(anchor="w", pady=(3, 0))
+        ttk.Label(header, text="Confronta i parametri del database con una ricetta dell'HMI o con i valori letti "
+                  "dalla macchina via OPC UA, poi importa nel database le differenze scelte.",
+                  wraplength=700, justify="left").pack(anchor="w", pady=(8, 0))
         ttk.Separator(self).pack(fill="x", pady=(0, 15))
         self.notice = ttk.Label(self, wraplength=440)
         self.content = ttk.Frame(self)
@@ -154,17 +158,21 @@ class ParameterImportView(ttk.Frame):
         self.poll_id = self.after(100, display_result)
 
     def show_comparison(self, differences, write, **options):
+        """Mostra la tabella delle differenze dentro la pagina (prima era una finestra separata)."""
+        self._clear_content()
+        ttk.Button(self.content, text="← Scegli un'altra sorgente", style="Navigation.TButton",
+                   command=self.show_sources).pack(anchor="w", pady=(0, 8))
         if not differences:
-            self._clear_content()
-            ttk.Button(self.content, text="← Scegli un'altra sorgente", style="Navigation.TButton", command=self.show_sources).pack(anchor="w", pady=(0, 8))
             ParameterResults(self.content, differences, None, **options).pack(fill="both", expand=True)
             return
 
-        self.show_sources()
-
         def apply(changes):
-            write(self.db_path, changes)
+            try:
+                write(self.db_path, changes)
+            except Exception as error:
+                self._show_notice(f"Errore aggiornamento database: {error}", error=True)
+                return
+            self.show_sources()
             self._show_notice(f"Parametri importati nel database: {len(changes)}.")
 
-        open_parameter_results(self.winfo_toplevel(), differences, apply,
-                               database_name=Path(self.db_path).name, **options)
+        ParameterResults(self.content, differences, apply, **options).pack(fill="both", expand=True)

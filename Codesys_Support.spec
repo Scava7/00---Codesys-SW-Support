@@ -13,9 +13,10 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[
-    ('logo dragflow NL_335x70.png', '.'),
+    ('Modules/UI/logo_dragflow.png', '.'),
     ('logo_codesys_support.ico', '.'),
     ('database_validation.toml', '.'),
+    ('Modules/JMobile_Events/JMobile_Event_Template.xml', 'Modules/JMobile_Events'),
     ],
     hiddenimports=['Modules.UI._versione_build'],
     hookspath=[],

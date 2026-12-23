@@ -1,3 +1,4 @@
+from PIL import Image, ImageDraw, ImageTk
 from tkinter import ttk
 
 from Modules.UI.constants import (
@@ -36,6 +37,7 @@ def _configure_buttons(style, background, muted, accent, pressed, tint, border, 
     definitions = (
         ("TButton", COLORE_SUPERFICIE, border, tint, accent, COLORE_TESTO, COLORE_TESTO),
         ("Primary.TButton", accent, accent, pressed, pressed, "#ffffff", "#ffffff"),
+        ("Browse.TButton", tint, tint, accent, accent, COLORE_TESTO, "#ffffff"),
         ("Navigation.TButton", COLORE_SUPERFICIE, nav_border, nav_hover, nav_border,
          COLORE_TESTO_TESTATA, COLORE_TESTO_TESTATA),
         ("Appearance.TButton", background, background, tint, accent, muted, COLORE_TESTO),
@@ -53,6 +55,7 @@ def _configure_buttons(style, background, muted, accent, pressed, tint, border, 
                   bordercolor=borders, lightcolor=borders, darkcolor=borders)
     style.configure("Primary.TButton", font=FONT_PULSANTE)
     style.configure("Appearance.TButton", font=FONT_PICCOLO, padding=(8, 4))
+    style.configure("Browse.TButton", font=FONT_PULSANTE, padding=(4, 4))
 
 
 def configura_tema(root, main_color=COLORE_BG, secondary_color=COLORE_TESTATA):
@@ -100,6 +103,8 @@ def configura_tema(root, main_color=COLORE_BG, secondary_color=COLORE_TESTATA):
     style.configure("Success.TLabel", foreground=testo_leggibile(main_color, "#17613e"))
 
     _configure_buttons(style, main_color, muted, accent, pressed, tint, border, nav_border, nav_hover)
+    _configure_sidebar(style, secondary_color, accent, nav_hover)
+    _configure_checkbutton(root, style)
 
     style.configure("TEntry", padding=(9, 6), fieldbackground=COLORE_SUPERFICIE, bordercolor=border,
                     foreground=COLORE_TESTO,
@@ -117,3 +122,68 @@ def configura_tema(root, main_color=COLORE_BG, secondary_color=COLORE_TESTATA):
                         bordercolor=main_color, arrowcolor=testo_leggibile(scrollbar, COLORE_SECONDARIO), arrowsize=13)
     style.configure("Horizontal.TProgressbar", background=accent, troughcolor=tint,
                     lightcolor=accent, darkcolor=accent, bordercolor=main_color)
+
+
+def _configure_sidebar(style, secondary_color, accent, nav_hover):
+    """Stili della barra laterale: usa il colore secondario (lo stesso dell'intestazione della vecchia home)."""
+    ink = testo_leggibile(secondary_color, COLORE_TESTO_TESTATA)
+    muted = testo_leggibile(secondary_color, COLORE_SECONDARIO)
+    disabled = _mix(ink, secondary_color, 0.55)  # voce non disponibile: volutamente sbiadita
+    status = testo_leggibile(secondary_color, COLORE_ACCENTO)
+    style.configure("Sidebar.TFrame", background=secondary_color)
+    style.configure("SidebarLogo.TLabel", background=secondary_color)
+    style.configure("SidebarTitle.TLabel", background=secondary_color, foreground=ink, font=("Segoe UI", 14, "bold"))
+    style.configure("SidebarGroup.TLabel", background=secondary_color, foreground=ink, font=("Segoe UI", 9, "bold"))
+    style.configure("SidebarMuted.TLabel", background=secondary_color, foreground=muted, font=FONT_PICCOLO)
+    style.configure("SidebarStatus.TLabel", background=secondary_color, foreground=status, font=FONT_PICCOLO)
+    style.configure("SidebarStatusSelected.TLabel", background=accent, foreground="#ffffff", font=FONT_PICCOLO)
+    style.configure("SidebarRow.TFrame", background=secondary_color)
+    style.configure("SidebarRowSelected.TFrame", background=accent)
+    for name, fill, text, font in (("SidebarItem.TButton", secondary_color, ink, FONT),
+                                   ("SidebarSelected.TButton", accent, "#ffffff", ("Segoe UI", 10, "bold"))):
+        selected = fill == accent
+        hover = fill if selected else nav_hover
+        focus = "#ffffff" if selected else accent
+        style.configure(name, anchor="w", padding=(10, 4), background=fill, foreground=text, font=font,
+                        borderwidth=1, relief="flat", bordercolor=fill, lightcolor=fill, darkcolor=fill)
+        style.map(name, background=[("disabled", fill), ("pressed", hover), ("active", hover)],
+                  foreground=[("disabled", "#ffffff" if selected else disabled), ("active", text)],
+                  bordercolor=[("focus", focus)], lightcolor=[("focus", focus)], darkcolor=[("focus", focus)])
+
+
+DIMENSIONE_SPUNTA = 22
+
+
+def _immagine_spunta(root, checked, enabled=True):
+    """Quadrato arrotondato con la V di spunta (stesso disegno della tabella di Importa parametri, più grande)."""
+    size, scale = DIMENSIONE_SPUNTA, 4
+    fill = "#107347" if enabled else "#9aa59e"
+    outline = fill if checked else ("#4f5f57" if enabled else "#9aa59e")
+    image = Image.new("RGBA", (size * scale, size * scale))
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((4, 4, size * scale - 5, size * scale - 5), radius=16, width=6,
+                           fill=fill if checked else "#ffffff", outline=outline)
+    if checked:
+        draw.line(((20, 46), (36, 62), (68, 28)), fill="#ffffff", width=10, joint="curve")
+    casella = image.resize((size, size), Image.Resampling.LANCZOS)
+    con_margine = Image.new("RGBA", (size + 8, size))  # 8 px trasparenti tra casella e testo
+    con_margine.paste(casella, (0, 0))
+    return ImageTk.PhotoImage(con_margine, master=root)
+
+
+def _configure_checkbutton(root, style):
+    """Caselle di spunta più grandi con la V al posto della X del tema clam (per tutte le pagine)."""
+    if "Spunta.indicator" not in style.element_names():
+        images = {(checked, enabled): _immagine_spunta(root, checked, enabled)
+                  for checked in (False, True) for enabled in (False, True)}
+        root._immagini_spunta = images  # riferimento: senza, Tk perde le immagini
+        style.element_create("Spunta.indicator", "image", images[(False, True)],
+                             ("disabled", "selected", images[(True, False)]),
+                             ("disabled", images[(False, False)]),
+                             ("selected", images[(True, True)]),
+                             sticky="")
+        style.layout("TCheckbutton", [("Checkbutton.padding", {"sticky": "nswe", "children": [
+            ("Spunta.indicator", {"side": "left", "sticky": ""}),
+            ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [
+                ("Checkbutton.label", {"sticky": "nswe"})]})]})])
+    style.configure("TCheckbutton", padding=(0, 3))

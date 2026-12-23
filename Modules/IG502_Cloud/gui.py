@@ -35,8 +35,8 @@ def _imposta_testo(widget, testo):
 
 
 class IG502CloudView(ttk.Frame):
-    def __init__(self, parent, db_path, close):
-        super().__init__(parent, padding=22)
+    def __init__(self, parent, db_path, close=None):
+        super().__init__(parent, padding=(26, 20))
         self.db_path = db_path
         self.catalogo = None
         self.pacchetto = None
@@ -50,9 +50,12 @@ class IG502CloudView(ttk.Frame):
 
         header = ttk.Frame(self)
         header.pack(fill="x", pady=(0, 10))
-        ttk.Button(header, text="← Menu principale", style="Navigation.TButton", command=close).pack(anchor="w", pady=(0, 12))
-        ttk.Label(header, text="Configurazione gateway IG502", style="PageTitle.TLabel").pack(anchor="w")
-        ttk.Label(header, text=Path(db_path).name, style="Muted.TLabel").pack(anchor="w", pady=(3, 0))
+        if close is not None:  # nella finestra con barra laterale non serve tornare a un menu
+            ttk.Button(header, text="← Menu principale", style="Navigation.TButton", command=close).pack(anchor="w", pady=(0, 12))
+        ttk.Label(header, text="Gateway IG502", style="PageTitle.TLabel").pack(anchor="w")
+        ttk.Label(header, text=f"Database: {Path(db_path).name}", style="Muted.TLabel").pack(anchor="w", pady=(3, 0))
+        ttk.Label(header, text="Crea tags.json e config.json per l'invio MQTT al cloud e li salva o li invia al gateway.",
+                  wraplength=700, justify="left").pack(anchor="w", pady=(8, 0))
         ttk.Separator(self).pack(fill="x", pady=(0, 12))
 
         dispositivo = ttk.Frame(self)

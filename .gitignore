@@ -47,6 +47,7 @@ Thumbs.db
 *.ico
 *.png
 !/Modules/UI/logo dragflow NL_335x70.png
+!/Modules/UI/logo_dragflow.png
 
 # Cartelle create da PyInstaller (o simili)
 build/
@@ -61,6 +62,10 @@ ig502_known_hosts
 
 # La configurazione di build va versionata (gli altri .spec no)
 !Codesys_Support.spec
+!Pannello_HMI.spec
+
+# Icona di Pannello HMI.exe
+!icona_pannello_hmi.ico
 
 # Versione generata dalla build (versione_build.py)
 Modules/UI/_versione_build.py

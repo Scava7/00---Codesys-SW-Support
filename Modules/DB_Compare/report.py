@@ -145,7 +145,26 @@ def save_report(comparison, main, other, destination):
         temporary.write_text(document, encoding="utf-8")
 
 
+def crea_report_confronto(db_path, other_path, destination):
+    """Confronta due database e salva il report HTML. Ritorna il percorso del report."""
+    main = Path(db_path).resolve()
+    other = Path(other_path).resolve()
+    target = Path(destination).resolve()
+    if target.suffix.lower() not in {".html", ".htm"}:
+        raise ValueError("Il report deve avere estensione .html o .htm.")
+    if target in (main, other) or (target.exists() and any(target.samefile(p) for p in (main, other) if p.exists())):
+        raise ValueError("Scegli un percorso distinto dai database confrontati.")
+    comparison = compare_databases(main, other)
+    save_report(comparison, main, other, target)
+    return target
+
+
+def nome_report(db_path, other_path):
+    return f"Confronto_{Path(db_path).stem}_{Path(other_path).stem}.html"
+
+
 def confronta_database(db_path):
+    """Versione con finestre di dialogo (vecchia home)."""
     main = Path(db_path).resolve()
     selected = filedialog.askopenfilename(
         title="Seleziona il secondo database SQLite",
@@ -156,20 +175,14 @@ def confronta_database(db_path):
     other = Path(selected).resolve()
     destination = filedialog.asksaveasfilename(
         title="Salva il report di confronto",
-        initialfile=f"Confronto_{main.stem}_{other.stem}.html",
+        initialfile=nome_report(main, other),
         defaultextension=".html",
         filetypes=[("Report HTML", "*.html")],
     )
     if not destination:
         return
     try:
-        target = Path(destination).resolve()
-        if target.suffix.lower() not in {".html", ".htm"}:
-            raise ValueError("Il report deve avere estensione .html o .htm.")
-        if target in (main, other) or (target.exists() and any(target.samefile(p) for p in (main, other) if p.exists())):
-            raise ValueError("Scegli un percorso distinto dai database confrontati.")
-        comparison = compare_databases(main, other)
-        save_report(comparison, main, other, target)
+        target = crea_report_confronto(main, other, destination)
     except (OSError, sqlite3.Error, ValueError) as error:
         messagebox.showerror("Errore confronto database", str(error))
         return
